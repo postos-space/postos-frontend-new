@@ -3,11 +3,12 @@
 import * as React from "react"
 import Link from "next/link"
 import {
+  ArrowUpRightIcon,
   BanIcon,
   CalendarClockIcon,
   CheckIcon,
+  CircleCheckIcon,
   CopyIcon,
-  ExternalLinkIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -21,20 +22,21 @@ import { errorMessage } from "@/api/client"
 import { useSendMessage } from "@/api/hooks/use-conversations"
 import { useMediaItems } from "@/api/hooks/use-media"
 import { usePost, usePostPreview } from "@/api/hooks/use-posts"
+import { useSocialAccounts } from "@/api/hooks/use-social-accounts"
 import { useScopeContext } from "@/api/scope-context"
 import type { PostDetail, PostDetailVariant, PostStatus } from "@/api/types"
 import { cn } from "@/lib/cn"
 import { scheduleLabel } from "@/lib/format"
 import { PLATFORMS, platformId } from "@/lib/platforms"
-import { STATUS_LABEL, canCancel, canPublish, canSchedule, canUnschedule, uiStatus, type UiStatus } from "@/lib/posts"
+import { STATUS_LABEL, canCancel, canPublish, canSchedule, canUnschedule, explainIssue, uiStatus, type UiStatus } from "@/lib/posts"
 import { Button } from "@/components/ui/button"
 import { ErrorState, Skeleton } from "@/components/ui/loader"
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
 import { PlatformGlyph, PlatformTile } from "@/components/platform-glyph"
 import RubberSegment from "@/components/reactbits/RubberSegment"
-import SpotlightCard from "@/components/reactbits/SpotlightCard"
 import { PostPreview } from "./previews"
-import { PreviewEditProvider, type PreviewMedia, type PreviewPost } from "./previews/shared"
+import { Avatar, PreviewEditProvider, type PreviewMedia, type PreviewPost } from "./previews/shared"
+import { FeedStage } from "./previews/stage"
 import { SchedulePicker } from "./schedule-picker"
 import { usePostActions } from "./use-post-actions"
 
@@ -70,7 +72,18 @@ export function PostCard({ postId, showCampaignLink = false }: { postId: string;
   const post = usePost(postId)
   const preview = usePostPreview(postId)
 
-  if (post.isPending) return <Skeleton className="h-[360px] rounded-[20px]" />
+  if (post.isPending) {
+    return (
+      <div className="rounded-[20px] border border-edge bg-card p-2">
+        <div className="flex items-center gap-2 px-2 pt-1 pb-3">
+          <Skeleton className="h-7 w-24 rounded-lg" />
+          <Skeleton className="h-4 w-32 rounded-md" />
+        </div>
+        <Skeleton className="h-[300px] rounded-[14px]" />
+        <Skeleton className="mx-2 mt-3 mb-2 h-8 w-40 rounded-lg" />
+      </div>
+    )
+  }
   if (post.isError) {
     return (
       <div className="rounded-[20px] border border-edge bg-card">
@@ -80,6 +93,9 @@ export function PostCard({ postId, showCampaignLink = false }: { postId: string;
   }
   return <LoadedPostCard post={post.data} preview={preview.data} showCampaignLink={showCampaignLink} />
 }
+
+const footerButton =
+  "flex h-8 items-center gap-1.5 rounded-[10px] border border-edge-strong px-3 text-[13px] text-fg transition-colors hover:bg-hover disabled:opacity-40 data-[popup-open]:bg-hover"
 
 function LoadedPostCard({
   post,
@@ -93,6 +109,7 @@ function LoadedPostCard({
   const { client } = useScopeContext()
   const actions = usePostActions()
   const send = useSendMessage()
+  const accounts = useSocialAccounts()
   const [selected, setSelected] = React.useState(0)
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState("")
@@ -117,10 +134,14 @@ function LoadedPostCard({
 
   const platform = platformId(variant.platform)
   const meta = PLATFORMS[platform]
+  const account = accounts.data?.find(
+    (item) => item.platform === variant.platform && item.accountName === variant.accountName,
+  )
   const status = uiStatus(post.status)
   const busy = {
     publish: actions.pending.publish === post.id,
     schedule: actions.pending.schedule === post.id,
+    unschedule: actions.pending.unschedule === post.id,
   }
   const publishing = status === "publishing" || busy.publish
   const locked = ["publishing", "published", "partial", "cancelled"].includes(status) || busy.publish
@@ -131,9 +152,10 @@ function LoadedPostCard({
   const over = length > limit
   const near = !over && ratio > 0.85
   const problems = [
-    ...(variantPreview?.errors.map((error) => error.message) ?? []),
+    ...(variantPreview?.errors.map((error) => explainIssue(error, meta.name)) ?? []),
     ...(variantError(variant) ? [variantError(variant)!] : []),
   ]
+  const liveUrl = variant.externalPostUrl
 
   const previewPost: PreviewPost = {
     id: variant.id,
@@ -179,21 +201,18 @@ function LoadedPostCard({
   }
 
   return (
-    <SpotlightCard
-      as="article"
-      spotlightColor="rgba(255, 255, 255, 0.06)"
+    <article
       className={cn(
-        "flex flex-col rounded-[20px] border bg-card transition-colors",
+        "rounded-[20px] border bg-card p-2 transition-[border-color,box-shadow] duration-200",
         editing
           ? "border-accent/45 shadow-[0_0_0_4px_rgb(141_128_255/0.08)]"
-          : status === "failed"
-            ? "border-bad/35"
-            : status === "published"
-              ? "border-ok/25"
-              : "border-edge hover:border-edge-strong",
+          : status === "failed" || problems.length
+            ? "border-bad/30"
+            : "border-edge",
       )}
     >
-      <header className="relative z-10 flex items-center gap-2.5 border-b border-edge px-4 py-3">
+      {/* Where it posts, and as whom */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-2 pt-1 pb-2.5">
         {post.variants.length > 1 ? (
           <RubberSegment
             aria-label="Channels"
@@ -214,16 +233,21 @@ function LoadedPostCard({
             radius={10}
           />
         ) : (
-          <>
+          <span className="flex items-center gap-2 text-[14px] text-fg">
             <PlatformTile platform={platform} className="size-7 rounded-lg" glyphClassName="size-3.5" />
-            <span className="min-w-0 truncate text-[14px] text-fg">{meta.name}</span>
-          </>
+            {meta.name}
+          </span>
         )}
-        <StatusBadge status={post.status} />
+        <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted">
+          as
+          <Avatar name={variant.accountName} src={account?.avatarUrl} size={16} />
+          <span className="truncate text-fg-soft">{variant.accountName}</span>
+        </span>
         <span className="ml-auto flex items-center gap-1">
+          <StatusBadge status={post.status} />
           <Menu>
             <MenuTrigger
-              aria-label="Post options"
+              aria-label="More post actions"
               className="flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-fg data-[popup-open]:bg-hover"
             >
               <MoreHorizontalIcon className="size-4" />
@@ -234,9 +258,9 @@ function LoadedPostCard({
                 <CopyIcon />
                 Copy text
               </MenuItem>
-              {variant.externalPostUrl ? (
-                <MenuItem onClick={() => window.open(variant.externalPostUrl!, "_blank", "noopener")}>
-                  <ExternalLinkIcon />
+              {liveUrl ? (
+                <MenuItem onClick={() => window.open(liveUrl, "_blank", "noopener")}>
+                  <ArrowUpRightIcon />
                   View on {meta.name}
                 </MenuItem>
               ) : null}
@@ -247,7 +271,7 @@ function LoadedPostCard({
               {canUnschedule(post.status) ? (
                 <MenuItem onClick={() => actions.unschedule(post.id)}>
                   <XIcon />
-                  Remove from schedule
+                  Unschedule
                 </MenuItem>
               ) : null}
               {canCancel(post.status) ? (
@@ -264,8 +288,8 @@ function LoadedPostCard({
         </span>
       </header>
 
+      {/* The draft, on its feed */}
       <div
-        className="relative z-10 flex-1 p-4"
         onKeyDown={(event) => {
           if (!editing) return
           if (event.key === "Escape") {
@@ -277,54 +301,62 @@ function LoadedPostCard({
           }
         }}
       >
-        {editing ? (
-          <p className="animate-rise-in mb-3 flex items-center gap-2 text-[12px] text-muted">
-            <PencilIcon className="size-3.5 text-accent" />
-            <span className="text-fg-soft">The agent will draft a revised post from your edit</span>
-            <span className="ml-auto hidden font-mono text-[11px] text-faint sm:inline">esc cancel · ⌘↵ send</span>
-          </p>
-        ) : null}
-        {/* The preview is the editor: its copy becomes editable in place. */}
         <PreviewEditProvider value={{ editing, value: draft, onChange: setDraft }}>
-          <PostPreview post={previewPost} assets={assets} accountName={variant.accountName} brandName={client.name} />
+          <FeedStage platform={platform}>
+            <PostPreview
+              post={previewPost}
+              assets={assets}
+              accountName={variant.accountName}
+              avatarUrl={account?.avatarUrl}
+              isOrganization={account?.accountType === "ORGANIZATION"}
+              brandName={client.name}
+            />
+          </FeedStage>
         </PreviewEditProvider>
+      </div>
 
-        {problems.length ? (
-          <div className="mt-3 flex items-start gap-2 rounded-xl bg-bad/10 p-2.5 text-[12.5px] text-bad">
-            <TriangleAlertIcon className="mt-px size-3.5 shrink-0" />
-            <ul className="flex-1">
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </ul>
-            {status === "failed" ? (
-              <Link href="/connections" className="shrink-0 underline underline-offset-2">
-                Check account
-              </Link>
-            ) : null}
-          </div>
+      {/* Checks: length and the network's rules */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-2 pt-3">
+        <span className="flex items-center gap-2">
+          <span className="h-1 w-16 overflow-hidden rounded-full bg-edge">
+            <span
+              className={cn("block h-full rounded-full transition-all duration-300", over ? "bg-bad" : near ? "bg-warn" : "bg-fg-soft")}
+              style={{ width: `${Math.max(3, ratio * 100)}%` }}
+            />
+          </span>
+          <span className={cn("font-mono text-[11.5px] tabular-nums", over ? "text-bad" : "text-muted")}>
+            {length.toLocaleString()} / {limit.toLocaleString()}
+          </span>
+        </span>
+        {problems.length === 0 && !over ? (
+          <span className="flex items-center gap-1.5 text-[12.5px] text-muted">
+            <CircleCheckIcon className="size-3.5 text-ok" />
+            Meets {meta.name}’s rules
+          </span>
         ) : null}
       </div>
-
-      <div className="relative z-10 px-4 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-edge">
-            <div
-              className={cn("h-full rounded-full transition-all duration-300", over ? "bg-bad" : near ? "bg-warn" : "bg-fg-soft")}
-              style={{ width: `${Math.max(2, ratio * 100)}%` }}
-            />
-          </div>
-          <span className={cn("font-mono text-[11px] tabular-nums", over ? "text-bad" : "text-faint")}>
-            {length}/{limit}
-          </span>
+      {problems.length ? (
+        <div role="alert" className="mx-2 mt-2.5 flex items-start gap-2 rounded-xl bg-bad/10 px-3 py-2.5 text-[13px] text-bad">
+          <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+          <ul className="flex-1 space-y-0.5">
+            {problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+          {status === "failed" ? (
+            <Link href="/connections" className="shrink-0 underline underline-offset-2">
+              Check account
+            </Link>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
-      <footer className="relative z-10 flex flex-wrap items-center gap-1.5 border-t border-edge px-3 py-2.5">
+      {/* The one next step for this state */}
+      <footer className="mt-3 flex flex-wrap items-center gap-2 border-t border-edge px-2 pt-2.5 pb-1">
         {editing ? (
           <>
-            <span className={cn("px-2 text-[12.5px]", over ? "text-bad" : "text-muted")}>
-              {over ? `${length - limit} over the ${meta.name} limit` : "Unsent changes"}
+            <span className={cn("text-[12.5px]", over ? "text-bad" : "text-muted")}>
+              {over ? `${length - limit} characters over ${meta.name}’s limit` : "Edit in place — the agent drafts a revised post"}
             </span>
             <span className="ml-auto flex items-center gap-1.5">
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -336,49 +368,101 @@ function LoadedPostCard({
               </Button>
             </span>
           </>
-        ) : (
+        ) : status === "published" || status === "partial" ? (
+          <>
+            <span className="flex items-center gap-1.5 text-[13px] text-ok">
+              <CheckIcon className="size-3.5" />
+              {status === "partial" ? "Partly published" : "Published"}
+              {post.publishedAt ? <span className="text-muted"> · {scheduleLabel(post.publishedAt)}</span> : null}
+            </span>
+            <span className="ml-auto flex items-center gap-1.5">
+              <CampaignLink show={showCampaignLink} conversationId={post.conversationId} />
+              {liveUrl ? (
+                <a href={liveUrl} target="_blank" rel="noopener" className={footerButton}>
+                  View on {meta.name}
+                  <ArrowUpRightIcon className="size-3.5" />
+                </a>
+              ) : null}
+            </span>
+          </>
+        ) : status === "cancelled" ? (
+          <span className="text-[13px] text-muted">Cancelled — this post won’t go out.</span>
+        ) : publishing ? (
+          <span className="flex items-center gap-2 text-[13px] text-accent">
+            <Loader2Icon className="size-3.5 animate-spin" />
+            Publishing to {meta.name}…
+          </span>
+        ) : status === "scheduled" && post.scheduledAt ? (
+          <>
+            <span className="flex items-center gap-1.5 text-[13px] text-fg">
+              <CalendarClockIcon className="size-3.5 text-accent" />
+              Goes out {scheduleLabel(post.scheduledAt)}
+            </span>
+            <span className="ml-auto flex items-center gap-1.5">
+              <CampaignLink show={showCampaignLink} conversationId={post.conversationId} />
+              <Button size="sm" variant="ghost" disabled={busy.unschedule} onClick={() => actions.unschedule(post.id)}>
+                Unschedule
+              </Button>
+              <SchedulePicker
+                value={post.scheduledAt}
+                disabled={busy.schedule}
+                onPick={(iso) => void actions.schedule(post.id, iso)}
+                triggerClassName={footerButton}
+              >
+                {busy.schedule ? <Loader2Icon className="size-3.5 animate-spin" /> : null}
+                Reschedule
+              </SchedulePicker>
+            </span>
+          </>
+        ) : canPublish(post.status) ? (
           <>
             <Button size="sm" variant="ghost" onClick={copy}>
               {copied ? <CheckIcon className="size-3.5 text-ok" /> : <CopyIcon className="size-3.5" />}
               {copied ? "Copied" : "Copy"}
             </Button>
-            {showCampaignLink && post.conversationId ? (
-              <Link href={`/campaigns/${post.conversationId}`} className="px-2 text-[12.5px] text-muted hover:text-fg">
-                Open campaign
-              </Link>
+            {post.conversationId ? (
+              <Button size="sm" variant="ghost" onClick={startEditing}>
+                <PencilIcon className="size-3.5" />
+                Edit
+              </Button>
             ) : null}
-
             <span className="ml-auto flex items-center gap-1.5">
-              {status === "published" || status === "partial" ? (
-                <span className="flex items-center gap-1.5 px-2 text-[12.5px] text-ok">
-                  <CheckIcon className="size-3.5" />
-                  {post.publishedAt ? scheduleLabel(post.publishedAt) : "Published"}
-                </span>
-              ) : status === "cancelled" ? (
-                <span className="px-2 text-[12.5px] text-muted">Cancelled</span>
-              ) : (
-                <>
-                  <SchedulePicker
-                    value={post.scheduledAt}
-                    disabled={!canSchedule(post.status) || busy.schedule || locked}
-                    onPick={(iso) => void actions.schedule(post.id, iso)}
-                    triggerClassName="flex h-8 items-center gap-1.5 rounded-[10px] border border-edge-strong px-3 text-[13px] text-fg transition-colors hover:bg-hover disabled:opacity-40 data-[popup-open]:bg-hover"
-                  >
-                    {busy.schedule ? <Loader2Icon className="size-3.5 animate-spin" /> : <CalendarClockIcon className="size-3.5" />}
-                    {post.scheduledAt ? scheduleLabel(post.scheduledAt) : "Schedule"}
-                  </SchedulePicker>
-                  {canPublish(post.status) || publishing ? (
-                    <Button size="sm" variant="primary" disabled={locked || over} onClick={() => actions.publish(post.id)}>
-                      {publishing ? <Loader2Icon className="size-3.5 animate-spin" /> : <SendIcon className="size-3.5" />}
-                      {publishing ? "Posting…" : "Post now"}
-                    </Button>
-                  ) : null}
-                </>
-              )}
+              <CampaignLink show={showCampaignLink} conversationId={post.conversationId} />
+              <SchedulePicker
+                value={post.scheduledAt}
+                disabled={!canSchedule(post.status) || busy.schedule || locked || problems.length > 0}
+                onPick={(iso) => void actions.schedule(post.id, iso)}
+                triggerClassName={footerButton}
+              >
+                {busy.schedule ? <Loader2Icon className="size-3.5 animate-spin" /> : <CalendarClockIcon className="size-3.5" />}
+                Schedule
+              </SchedulePicker>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={locked || over || problems.length > 0}
+                onClick={() => actions.publish(post.id)}
+              >
+                <SendIcon className="size-3.5" />
+                Publish now
+              </Button>
             </span>
           </>
+        ) : (
+          <span className="text-[13px] text-muted">
+            {status === "failed" ? "This post didn’t go out. Ask the agent for a new draft." : "The agent is still working on this draft."}
+          </span>
         )}
       </footer>
-    </SpotlightCard>
+    </article>
+  )
+}
+
+function CampaignLink({ show, conversationId }: { show: boolean; conversationId: string | null }) {
+  if (!show || !conversationId) return null
+  return (
+    <Link href={`/campaigns/${conversationId}`} className="px-2 text-[12.5px] text-muted hover:text-fg">
+      Open campaign
+    </Link>
   )
 }

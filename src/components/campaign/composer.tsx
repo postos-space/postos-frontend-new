@@ -74,6 +74,7 @@ export function Composer({
   initialMediaIds = [],
   placeholder = "Ask for a post, a schedule, or a rewrite…",
   className,
+  focusKey,
 }: {
   value: string
   onValueChange: (value: string) => void
@@ -84,6 +85,8 @@ export function Composer({
   initialMediaIds?: string[]
   placeholder?: string
   className?: string
+  /** Change to focus the field, e.g. after pre-filling a quick reply. */
+  focusKey?: number
 }) {
   const fileInput = React.useRef<HTMLInputElement>(null)
   const accounts = useSocialAccounts()
@@ -207,6 +210,7 @@ export function Composer({
           setLibraryIds([])
         }}
         autoFocus={autoFocus}
+        focusKey={focusKey}
         hint={
           <>
             <span>

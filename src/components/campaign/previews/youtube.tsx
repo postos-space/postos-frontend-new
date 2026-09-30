@@ -4,17 +4,14 @@ import * as React from "react"
 import { MoreVerticalIcon, Share2Icon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/cn"
-import { displayTag } from "@/lib/hashtags"
 import {
   Avatar,
-  Cover,
   EditableText,
   NATIVE_FONT,
+  Photo,
   Pop,
-  count,
+  RichText,
   identity,
-  mediaFor,
-  stats,
   useEdit,
   useReaction,
   when,
@@ -26,23 +23,27 @@ export function YouTubePreview(props: PreviewProps) {
   const { post } = props
   const edit = useEdit()
   const me = identity(props)
-  const numbers = stats()
-  const [cover] = mediaFor(post, props.assets)
+  const [cover] = props.assets
   const body = edit.editing ? edit.value : post.body
   const [title = "", ...rest] = body.split("\n\n")
   const description = rest.join("\n\n")
   const update = (nextTitle: string, nextDescription: string) =>
     edit.onChange([nextTitle, nextDescription].filter((part, index) => index === 0 || part).join("\n\n"))
 
-  const like = useReaction(numbers?.likes)
+  const like = useReaction()
   const dislike = useReaction()
   const [subscribed, setSubscribed] = React.useState(false)
 
   return (
     <div style={NATIVE_FONT} className="overflow-hidden rounded-xl bg-[#0f0f0f] p-3 text-[#f1f1f1]">
       <div className="relative overflow-hidden rounded-xl">
-        <Cover media={cover} ratio="16:9" />
-        <span className="absolute right-2 bottom-2 rounded bg-black/80 px-1 py-px text-[12px] font-medium">4:32</span>
+        {cover ? (
+          <Photo media={cover} aspect={16 / 9} />
+        ) : (
+          <div className="flex aspect-video items-center justify-center bg-[#272727] text-[13px] text-white/45">
+            YouTube posts need a video
+          </div>
+        )}
       </div>
 
       {edit.editing ? (
@@ -59,10 +60,10 @@ export function YouTubePreview(props: PreviewProps) {
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        <Avatar name={me.name} size={36} />
+        <Avatar name={me.name} src={props.avatarUrl} size={36} />
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[15px] font-semibold">{me.name}</p>
-          <p className="text-[12px] text-[#aaa]">{numbers ? `${count(numbers.views)} views · ${when(post, "long")}` : when(post)}</p>
+          <p className="text-[12px] text-[#aaa]">{when(post, "relative")}</p>
         </div>
         <button
           type="button"
@@ -92,7 +93,6 @@ export function YouTubePreview(props: PreviewProps) {
             <Pop pops={like.pops}>
               <ThumbsUpIcon className={cn("size-5", like.on && "fill-current")} strokeWidth={1.6} />
             </Pop>
-            {like.count ? count(like.count) : null}
           </button>
           <span className="h-6 w-px bg-white/20" />
           <button
@@ -122,9 +122,8 @@ export function YouTubePreview(props: PreviewProps) {
           {edit.editing ? (
             <EditableText value={description} onChange={(value) => update(title, value)} label="Video description" caret="#3ea6ff" placeholder="Description" />
           ) : (
-            description
+            <RichText text={description} linkClass="text-[#3ea6ff]" />
           )}
-          {me.tags.length ? <p className="mt-2 text-[#3ea6ff]">{me.tags.map(displayTag).join(" ")}</p> : null}
         </div>
       ) : null}
     </div>

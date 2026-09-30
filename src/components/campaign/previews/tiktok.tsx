@@ -4,18 +4,15 @@ import * as React from "react"
 import { BookmarkIcon, CheckIcon, HeartIcon, MessageCircleIcon, MusicIcon, PlusIcon, SearchIcon, Share2Icon } from "lucide-react"
 
 import { cn } from "@/lib/cn"
-import { displayTag } from "@/lib/hashtags"
 import {
   Avatar,
-  Cover,
   EditableText,
   HeartBurst,
   NATIVE_FONT,
+  Photo,
   Pop,
-  count,
+  RichText,
   identity,
-  mediaFor,
-  stats,
   useEdit,
   useReaction,
   type PreviewProps,
@@ -36,14 +33,13 @@ export function TikTokPreview(props: PreviewProps) {
   const { post } = props
   const edit = useEdit()
   const me = identity(props)
-  const numbers = stats()
-  const [cover] = mediaFor(post, props.assets)
+  const [cover] = props.assets
   const body = edit.editing ? edit.value : post.body
   const beats = parseBeats(body)
   const caption = beats[0]?.text ?? body
 
-  const like = useReaction(numbers?.likes)
-  const save = useReaction(numbers?.reposts)
+  const like = useReaction()
+  const save = useReaction()
   const [following, setFollowing] = React.useState(false)
   const [burst, setBurst] = React.useState(0)
 
@@ -57,7 +53,13 @@ export function TikTokPreview(props: PreviewProps) {
         className="relative aspect-[9/16] w-full max-w-[290px] overflow-hidden rounded-[22px] border border-white/10 bg-black text-white shadow-2xl select-none"
       >
         <div className="absolute inset-0">
-          <Cover media={cover} bare />
+          {cover ? (
+            <Photo media={cover} aspect={9 / 16} className="size-full" />
+          ) : (
+            <div className="flex size-full items-center justify-center bg-[#161616] px-10 text-center text-[13px] text-white/45">
+              TikTok posts need a video
+            </div>
+          )}
         </div>
         <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/75" />
         <HeartBurst burst={burst} color="#fe2c55" />
@@ -70,7 +72,7 @@ export function TikTokPreview(props: PreviewProps) {
 
         <div className="absolute right-2 bottom-20 flex flex-col items-center gap-4 text-[11px] font-semibold">
           <span className="relative mb-2">
-            <Avatar name={me.name} size={42} className="ring-2 ring-white" />
+            <Avatar name={me.name} src={props.avatarUrl} size={42} className="ring-2 ring-white" />
             <button
               type="button"
               aria-label={following ? "Unfollow" : "Follow"}
@@ -88,21 +90,17 @@ export function TikTokPreview(props: PreviewProps) {
             <Pop pops={like.pops}>
               <HeartIcon className={cn("size-7 drop-shadow", like.on ? "fill-[#fe2c55] text-[#fe2c55]" : "fill-white/95 text-white/95")} strokeWidth={1.2} />
             </Pop>
-            {count(like.count)}
           </button>
           <span className="flex flex-col items-center gap-1">
             <MessageCircleIcon className="size-7 fill-white/95 text-white/95 drop-shadow" strokeWidth={1.2} />
-            {numbers ? count(numbers.comments) : ""}
           </span>
           <button type="button" aria-label={save.on ? "Remove from favourites" : "Add to favourites"} aria-pressed={save.on} onClick={save.toggle} className="flex flex-col items-center gap-1">
             <Pop pops={save.pops}>
               <BookmarkIcon className={cn("size-7 drop-shadow", save.on ? "fill-[#facd00] text-[#facd00]" : "fill-white/95 text-white/95")} strokeWidth={1.2} />
             </Pop>
-            {save.count ? count(save.count) : ""}
           </button>
           <span className="flex flex-col items-center gap-1">
             <Share2Icon className="size-7 fill-white/95 text-white/95 drop-shadow" strokeWidth={1.2} />
-            {numbers ? count(numbers.reposts) : ""}
           </span>
           <span className="size-9 animate-[spin_6s_linear_infinite] rounded-full border-[6px] border-[#222] bg-[linear-gradient(135deg,#8d5cff,#f28a7a)]" />
         </div>
@@ -110,7 +108,7 @@ export function TikTokPreview(props: PreviewProps) {
         <div className="absolute right-16 bottom-4 left-3 text-[13px] leading-[18px]">
           <p className="font-semibold">@{me.handle}</p>
           <p className="mt-1 line-clamp-3">
-            {caption} <span className="font-semibold">{me.tags.slice(0, 4).map(displayTag).join(" ")}</span>
+            <RichText text={caption} linkClass="font-semibold" />
           </p>
           <p className="mt-2 flex items-center gap-1.5 truncate text-[12px]">
             <MusicIcon className="size-3.5 shrink-0" />

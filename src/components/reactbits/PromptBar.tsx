@@ -5,6 +5,7 @@
 //  - `canSend` gates sending (e.g. while uploads finish); `autoFocus`.
 //  - While busy without `onStop`, the tile shows the square but stays disabled.
 //  - `hint` renders muted help text in the toolbar, beside the plus button.
+//  - `focusKey`: change it to move focus to the field (e.g. after pre-filling it).
 'use client';
 
 import {
@@ -202,6 +203,7 @@ export interface PromptBarProps {
   canSend?: boolean;
   autoFocus?: boolean;
   hint?: ReactNode;
+  focusKey?: number;
 }
 
 export default function PromptBar({
@@ -237,7 +239,8 @@ export default function PromptBar({
   onRemoveAttachment,
   canSend: canSendProp = true,
   autoFocus = false,
-  hint
+  hint,
+  focusKey
 }: PromptBarProps) {
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -310,6 +313,13 @@ export default function PromptBar({
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus({ preventScroll: true });
   }, [autoFocus]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!focusKey || !el) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [focusKey]);
 
   useLayoutEffect(() => {
     const glow = glowRef.current;

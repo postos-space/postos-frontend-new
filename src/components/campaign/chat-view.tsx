@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { ArrowRightIcon, CalendarClockIcon, ImageIcon, LayoutGridIcon, PlugZapIcon, RotateCwIcon, TriangleAlertIcon } from "lucide-react"
+import { ArrowRightIcon, CalendarClockIcon, PlugZapIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { errorMessage } from "@/api/client"
@@ -13,23 +13,28 @@ import {
   useSendMessage,
   type MessageSend,
 } from "@/api/hooks/use-conversations"
-import { usePosts } from "@/api/hooks/use-posts"
+import { usePostPreview } from "@/api/hooks/use-posts"
 import { useSocialAccounts } from "@/api/hooks/use-social-accounts"
 import { useScopeContext } from "@/api/scope-context"
-import type { ConversationDetail, ConversationMessage, ConversationPost } from "@/api/types"
+import type { ConversationDetail } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { PLATFORMS, platformId } from "@/lib/platforms"
 import { postPlatforms } from "@/lib/posts"
-import { staggerSlots } from "@/lib/schedule"
-import { Button, ButtonLink } from "@/components/ui/button"
+import { ButtonLink } from "@/components/ui/button"
 import { ErrorState, PageLoader } from "@/components/ui/loader"
 import { PlatformTile } from "@/components/platform-glyph"
 import BlurText from "@/components/reactbits/BlurText"
-import { AgentThinking, Markdown } from "./agent-parts"
 import { CampaignMenu } from "./campaign-menu"
 import { Composer, type ComposerSubmit } from "./composer"
-import { PostCard } from "./post-card"
-import { usePostActions } from "./use-post-actions"
+import {
+  APPROVAL_REPLIES,
+  AgentFailed,
+  FIX_REPLIES,
+  AgentReply,
+  AgentWorking,
+  QuickReplies,
+  UserBubble,
+  groupTurns,
+} from "./conversation"
 
 export const SUGGESTIONS = [
   {
@@ -40,21 +45,6 @@ export const SUGGESTIONS = [
   { label: "Customer proof", prompt: "Turn a customer result — 38% faster onboarding — into a post with real specifics" },
   { label: "Schedule for tomorrow", prompt: "Write a short post about our weekly product update and schedule it for tomorrow at 9am" },
 ]
-
-type TimelineItem =
-  | { kind: "message"; at: string; message: ConversationMessage }
-  | { kind: "post"; at: string; post: ConversationPost }
-
-function timeline(conversation: ConversationDetail | undefined): TimelineItem[] {
-  if (!conversation) return []
-  const items: TimelineItem[] = [
-    ...conversation.messages
-      .filter((message) => message.role === "USER" || message.role === "ASSISTANT")
-      .map((message) => ({ kind: "message" as const, at: message.createdAt, message })),
-    ...conversation.posts.map((post) => ({ kind: "post" as const, at: post.createdAt, post })),
-  ]
-  return items.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-}
 
 /** A send not yet reflected in the loaded transcript. */
 function unsent(send: MessageSend, conversation: ConversationDetail | undefined) {
@@ -84,12 +74,21 @@ export function ChatView({
   // Set on /create once the campaign exists, while the URL switches over.
   const [startedId, setStartedId] = React.useState<string>()
   const sends = useMessageSends(conversationId ?? startedId)
+  // Replies newer than this arrived while you were here, and ease in.
+  const [openedAt] = React.useState(() => Date.now())
 
   const [input, setInput] = React.useState(initialPrompt)
+  const [focusKey, setFocusKey] = React.useState(0)
   const scroller = React.useRef<HTMLDivElement>(null)
-  const pinned = React.useRef(true)
+  // Scroll the newest user message to the top once it renders: instantly when the
+  // campaign opens, smoothly after a send. Replies then grow below it in place.
+  const anchor = React.useRef<ScrollBehavior | null>("instant")
+  const [viewport, setViewport] = React.useState(0)
 
-  const items = React.useMemo(() => timeline(conversation.data), [conversation.data])
+  const turns = React.useMemo(
+    () => groupTurns(conversation.data?.messages ?? [], conversation.data?.posts ?? []),
+    [conversation.data],
+  )
   const pending = sends.filter((send) => send.status === "pending")
   const lastSend = sends[sends.length - 1]
   const failed = lastSend?.status === "error" ? lastSend : undefined
@@ -97,11 +96,13 @@ export function ChatView({
   const busy = pending.length > 0 || createConversation.isPending || (!conversationId && !!startedId)
   const empty = !conversationId && !busy
 
-  // Follow the transcript as it grows, unless the user scrolled up.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const node = scroller.current
-    if (node && pinned.current) node.scrollTop = node.scrollHeight
-  }, [items.length, pending.length, failed])
+    if (!node) return
+    const observer = new ResizeObserver(() => setViewport(node.clientHeight))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   const send = (text: string, { mediaIds }: ComposerSubmit = { mediaIds: [] }) => {
     const prompt = text.trim()
@@ -109,7 +110,7 @@ export function ChatView({
     const message = prompt
     const onError = (error: unknown) => toast.error("The agent couldn’t reply", { description: errorMessage(error) })
     setInput("")
-    pinned.current = true
+    anchor.current = "smooth"
 
     if (conversationId) {
       sendMessage.mutate({ conversationId, message, mediaIds: mediaIds.length ? mediaIds : undefined }, { onError })
@@ -131,12 +132,68 @@ export function ChatView({
 
   const retry = () => {
     if (!failed || !conversationId) return
+    anchor.current = "smooth"
     sendMessage.mutate({ conversationId: failed.conversationId, message: failed.message, mediaIds: failed.mediaIds })
   }
 
-  const title = conversation.data?.title || "Untitled campaign"
-  const channels = [...new Set(conversation.data?.posts.flatMap((post) => postPlatforms(post)) ?? [])]
+  const prefill = (text: string) => {
+    setInput(text)
+    setFocusKey((value) => value + 1)
+  }
+
+  // The latest exchange starts at the newest message you sent (a pending send counts).
+  const startsNewTurn = waiting.length > 0 || createConversation.isPending
+  const lastUser = turns.findLastIndex((turn) => turn.kind === "user")
+  const turnStart = startsNewTurn ? turns.length : Math.max(0, lastUser)
+  const turnKey = `${turnStart}:${waiting.length}:${createConversation.isPending}`
+
+  React.useLayoutEffect(() => {
+    const node = scroller.current
+    const behavior = anchor.current
+    // Wait for the viewport height: until then the latest turn has no min-height to scroll into.
+    if (!node || !behavior || !viewport) return
+    const users = node.querySelectorAll<HTMLElement>("[data-user-turn]")
+    const latest = users[users.length - 1]
+    if (!latest) return
+    node.scrollTo({ top: Math.max(0, latest.offsetTop - 32), behavior })
+    anchor.current = null
+  }, [turnKey, conversation.isPending, viewport])
+
   const posts = conversation.data?.posts ?? []
+  // Offer the approval answers while the newest draft is waiting on you.
+  const newest = posts[posts.length - 1]
+  const awaitingYou = !busy && !failed && newest?.status === "AWAITING_APPROVAL"
+  const newestPreview = usePostPreview(awaitingYou ? newest.id : undefined)
+  const needsFix = newestPreview.data?.variants.some((variant) => variant.errors.length > 0) ?? false
+  const lastAgent = turns.findLastIndex((turn) => turn.kind === "agent")
+
+  const renderTurn = (turn: (typeof turns)[number], index: number) =>
+    turn.kind === "user" ? (
+      <UserBubble
+        key={turn.key}
+        text={turn.message.content.text ?? ""}
+        mediaIds={(turn.message.content.attachments ?? []).map((attachment) => attachment.mediaId)}
+        at={turn.message.createdAt}
+      />
+    ) : (
+      <AgentReply
+        key={turn.key}
+        turn={turn}
+        fresh={turn.messages.some((message) => new Date(message.createdAt).getTime() > openedAt)}
+        actions={
+          index === lastAgent && awaitingYou ? (
+            <QuickReplies
+              replies={needsFix ? FIX_REPLIES : APPROVAL_REPLIES}
+              onSend={(message) => send(message)}
+              onPrefill={prefill}
+            />
+          ) : null
+        }
+      />
+    )
+
+  const title = conversation.data?.title || "Untitled campaign"
+  const channels = [...new Set(posts.flatMap((post) => postPlatforms(post)))]
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -156,14 +213,7 @@ export function ChatView({
         </div>
       ) : null}
 
-      <div
-        ref={scroller}
-        onScroll={() => {
-          const node = scroller.current
-          if (node) pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 140
-        }}
-        className={cn("scroll-slim relative min-h-0 flex-1 overflow-y-auto", empty && "flex items-center")}
-      >
+      <div ref={scroller} className={cn("scroll-slim relative min-h-0 flex-1 overflow-y-auto", empty && "flex items-center")}>
         {empty ? (
           <Hero brandName={client.name} input={input} setInput={setInput} send={send} initialMediaIds={initialMediaIds} />
         ) : conversation.isPending && !waiting.length && !createConversation.isPending ? (
@@ -171,63 +221,34 @@ export function ChatView({
         ) : conversation.isError ? (
           <ErrorState error={conversation.error} title="Couldn’t load this campaign" onRetry={() => conversation.refetch()} />
         ) : (
-          <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 md:px-8">
-            {items.map((item, index) =>
-              item.kind === "post" ? (
-                <div key={item.post.id} className="animate-rise-in">
-                  <PostCard postId={item.post.id} />
-                </div>
-              ) : item.message.role === "USER" ? (
-                <UserMessage key={item.message.id} message={item.message} divider={index > 0} />
-              ) : (
-                <Markdown key={item.message.id} content={item.message.content.text ?? ""} />
-              ),
-            )}
+          <div className="mx-auto flex w-full max-w-[780px] flex-col gap-8 px-4 py-8 md:px-6">
+            {turns.slice(0, turnStart).map(renderTurn)}
 
-            {createConversation.isPending ? (
-              <h2 className="animate-rise-in text-[24px] leading-snug tracking-[0.005em] text-balance text-fg/80 md:text-[28px]">
-                {createConversation.variables}
-              </h2>
-            ) : null}
-            {waiting.map((send) => (
-              <h2
-                key={send.submittedAt}
-                className={cn(
-                  "animate-rise-in text-[24px] leading-snug tracking-[0.005em] text-balance text-fg/80 md:text-[28px]",
-                  items.length > 0 && "border-t border-edge pt-8",
-                )}
-              >
-                {send.message}
-              </h2>
-            ))}
-            {busy ? <AgentThinking /> : null}
+            {/* At least a screen tall, so the newest message can sit at the top while the reply is short. */}
+            <div className="flex flex-col gap-8" style={{ minHeight: viewport ? viewport - 64 : undefined }}>
+              {turns.slice(turnStart).map((turn, index) => renderTurn(turn, turnStart + index))}
 
-            {failed && !busy ? (
-              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-bad/30 bg-bad/[0.06] px-4 py-3">
-                <TriangleAlertIcon className="size-4 shrink-0 text-bad" />
-                <p className="min-w-0 flex-1 text-[13px] text-fg-soft">
-                  The agent couldn’t reply: <span className="text-muted">{errorMessage(failed.error)}</span>
-                </p>
-                <Button size="sm" variant="secondary" onClick={retry}>
-                  <RotateCwIcon className="size-3.5" />
-                  Retry
-                </Button>
-              </div>
-            ) : null}
+              {createConversation.isPending ? <UserBubble text={createConversation.variables ?? ""} pending /> : null}
+              {waiting.map((item) => (
+                <UserBubble key={item.submittedAt} text={item.message} mediaIds={item.mediaIds} pending />
+              ))}
+              {busy ? <AgentWorking /> : null}
+              {failed && !busy ? <AgentFailed reason={errorMessage(failed.error)} onRetry={retry} /> : null}
 
-            {!busy ? <BulkActions posts={posts} /> : null}
+            </div>
           </div>
         )}
       </div>
 
       {!empty ? (
-        <div className="shrink-0 px-4 pt-2 pb-4 md:px-8">
-          <div className="mx-auto w-full max-w-4xl">
+        <div className="shrink-0 px-4 pt-2 pb-4 md:px-6">
+          <div className="mx-auto w-full max-w-[780px]">
             <Composer
               value={input}
               onValueChange={setInput}
               onSubmit={(extra) => send(input, extra)}
               busy={busy}
+              focusKey={focusKey}
               placeholder="Approve, ask for a revision, another channel, or a new post…"
             />
             <p className="mt-2 text-center text-[11.5px] text-faint">
@@ -241,70 +262,6 @@ export function ChatView({
 }
 
 /* -------------------------------------------------------------------------- */
-
-function UserMessage({ message, divider }: { message: ConversationMessage; divider: boolean }) {
-  const attachments = message.content.attachments ?? []
-  return (
-    <div className={cn("animate-rise-in", divider && "border-t border-edge pt-8")}>
-      <h2 className="text-[24px] leading-snug tracking-[0.005em] text-balance whitespace-pre-line text-fg md:text-[28px]">
-        {message.content.text}
-      </h2>
-      {attachments.length ? (
-        <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted">
-          <ImageIcon className="size-3.5" />
-          {attachments.length} {attachments.length === 1 ? "image" : "images"} attached
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-/** Approve and queue every post awaiting approval at the next best slots. */
-function BulkActions({ posts }: { posts: ConversationPost[] }) {
-  const allPosts = usePosts()
-  const actions = usePostActions()
-  const [queueing, setQueueing] = React.useState(false)
-  const schedulable = posts.filter((post) => post.status === "AWAITING_APPROVAL")
-  if (schedulable.length < 2) return null
-
-  const queue = async () => {
-    setQueueing(true)
-    const taken = (allPosts.data ?? []).flatMap((post) => (post.scheduledAt ? [post.scheduledAt] : []))
-    const slots = staggerSlots(
-      schedulable.map((post) => post.id),
-      taken,
-    )
-    const results = await Promise.all(slots.map((slot) => actions.schedule(slot.id, slot.iso, { quiet: true })))
-    setQueueing(false)
-    const done = results.filter(Boolean).length
-    if (done) {
-      toast.success(`Queued ${done} ${done === 1 ? "post" : "posts"} at the next best slots`, {
-        description: "Drag them around on the schedule for a different rhythm.",
-      })
-    }
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-edge bg-card px-4 py-3">
-      <LayoutGridIcon className="size-4 text-muted" />
-      <span className="text-[13.5px] text-fg">{schedulable.length} awaiting approval</span>
-      <span className="hidden text-[12.5px] text-muted sm:inline">
-        {[...new Set(schedulable.flatMap((post) => post.variants.map((variant) => PLATFORMS[platformId(variant.platform)].name)))].join(
-          " · ",
-        )}
-      </span>
-      <span className="ml-auto flex gap-2">
-        <Button size="sm" variant="primary" disabled={queueing} onClick={queue}>
-          <CalendarClockIcon className="size-3.5" />
-          {queueing ? "Queueing…" : "Approve & queue at best times"}
-        </Button>
-        <ButtonLink href="/schedule" size="sm" variant="ghost">
-          Open schedule
-        </ButtonLink>
-      </span>
-    </div>
-  )
-}
 
 /* -------------------------------------------------------------------------- */
 
