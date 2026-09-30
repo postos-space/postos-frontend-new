@@ -430,7 +430,7 @@ function LoadedPostCard({
               <CampaignLink show={showCampaignLink} conversationId={post.conversationId} />
               <SchedulePicker
                 value={post.scheduledAt}
-                disabled={!canSchedule(post.status) || busy.schedule || locked || problems.length > 0}
+                disabled={!canSchedule(post.status) || busy.schedule || locked || over || problems.length > 0}
                 onPick={(iso) => void actions.schedule(post.id, iso)}
                 triggerClassName={footerButton}
               >

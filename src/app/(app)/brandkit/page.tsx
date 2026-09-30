@@ -72,7 +72,7 @@ export default function BrandkitPage() {
       ) : profile.isError ? (
         <ErrorState error={profile.error} title="Couldn’t load the brand profile" onRetry={() => profile.refetch()} />
       ) : (
-        <BrandForm key={`${client.id}-${profile.data?.updatedAt ?? "new"}`} client={client} profile={profile.data} />
+        <BrandForm key={client.id} client={client} profile={profile.data} />
       )}
     </PageContainer>
   )
@@ -108,8 +108,9 @@ function BrandForm({ client, profile }: { client: Client; profile: BrandProfile 
               client,
               input: {
                 name: form.name.trim(),
-                website: form.website.trim() || undefined,
-                description: form.oneLiner.trim() || undefined,
+                // Empty strings, not undefined: the API skips undefined, so a cleared field would come back.
+                website: form.website.trim(),
+                description: form.oneLiner.trim(),
                 timezone: form.timezone,
               },
             })

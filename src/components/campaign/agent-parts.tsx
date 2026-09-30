@@ -64,6 +64,8 @@ function Inline({ text }: { text: string }) {
           )
         }
         const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part)
+        // Replies are model output: only web links are clickable, anything else stays text.
+        if (link && !/^https?:\/\//i.test(link[2])) return <React.Fragment key={i}>{link[1]}</React.Fragment>
         if (link || /^https?:\/\//.test(part)) {
           const href = link ? link[2] : part
           return (

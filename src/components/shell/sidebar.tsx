@@ -23,7 +23,7 @@ import { usePosts } from "@/api/hooks/use-posts"
 import { useSocialAccounts } from "@/api/hooks/use-social-accounts"
 import { useScopeContext } from "@/api/scope-context"
 import { cn } from "@/lib/cn"
-import { initials } from "@/lib/format"
+import { initials, pluralize } from "@/lib/format"
 import { platformId } from "@/lib/platforms"
 import { useStore } from "@/lib/store"
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu"
@@ -228,7 +228,7 @@ export function Sidebar({ onNavigate, forceExpanded }: { onNavigate?: () => void
                   />
                 ))}
               </span>
-              <span className="truncate text-[12.5px] text-fg-soft">{connected.length} accounts</span>
+              <span className="truncate text-[12.5px] text-fg-soft">{pluralize(connected.length, "account")}</span>
             </span>
             <span className="flex items-center gap-1.5 text-[11px] text-ok">
               <span className="size-1.5 rounded-full bg-ok" />
