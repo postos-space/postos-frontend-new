@@ -10,7 +10,7 @@ import { useDeleteMedia, useMediaItem, useMediaLibrary, useMediaPreviewUrl, useU
 import { ACCEPTED_MEDIA } from "@/api/services"
 import type { Media } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { relativeTime } from "@/lib/format"
+import { pluralize, relativeTime } from "@/lib/format"
 import { Button, ButtonLink } from "@/components/ui/button"
 import { Modal } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/field"
@@ -81,7 +81,7 @@ function AssetsView() {
             className="pl-10"
           />
         </div>
-        {library.data ? <span className="text-[13px] text-muted">{library.data.length} images</span> : null}
+        {library.data ? <span className="text-[13px] text-muted">{pluralize(library.data.length, "image")}</span> : null}
         <Button variant="primary" className="ml-auto" onClick={() => fileInput.current?.click()}>
           <UploadIcon className="size-4" />
           Upload images
