@@ -66,6 +66,11 @@ export function useDeleteMedia() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (mediaId: string) => mediaApi.remove(scope, mediaId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.media(scope) }),
+    onSuccess: (_, mediaId) => {
+      // The deleted item can only 404 now: mark it stale for the next visit, but
+      // don't refetch it while its preview is still open and closing.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.mediaItem(scope, mediaId), refetchType: "none" })
+      return queryClient.invalidateQueries({ queryKey: queryKeys.mediaList(scope) })
+    },
   })
 }
