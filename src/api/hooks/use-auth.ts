@@ -8,12 +8,13 @@ import { authApi } from "../services"
 import type { LoginInput, SignupInput } from "../types"
 
 /** The signed-in user and their workspaces; errors with 401 when signed out. */
-export function useSession() {
+export function useSession({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.session,
     queryFn: authApi.me,
     retry: false,
     staleTime: 5 * 60_000,
+    enabled,
   })
 }
 

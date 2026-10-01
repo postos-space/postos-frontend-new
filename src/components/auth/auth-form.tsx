@@ -5,8 +5,10 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { ApiError, errorMessage } from "@/api/client"
-import { useLogin, useSignup } from "@/api/hooks/use-auth"
+import { useLogin, useSession, useSignup } from "@/api/hooks/use-auth"
+import { useHydrated } from "@/hooks/use-hydrated"
 import { cn } from "@/lib/cn"
+import { useStore } from "@/lib/store"
 import { EyeClosedIcon, EyeOpenIcon, SpinnerIcon } from "./icons"
 
 export type AuthMode = "signup" | "login"
@@ -63,6 +65,17 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [showPassword, setShowPassword] = React.useState(false)
   const [notice, setNotice] = React.useState<string | null>(null)
   const busy = login.isPending || signup.isPending || notice !== null
+
+  // Already signed in? Only ask when this browser has been signed in before (a
+  // remembered scope, cleared on sign-out), so signed-out visits make no 401s.
+  const hydrated = useHydrated()
+  const remembered = useStore((state) => state.workspaceId !== null)
+  const resetScope = useStore((state) => state.reset)
+  const session = useSession({ enabled: hydrated && remembered })
+  React.useEffect(() => {
+    if (session.data) router.replace("/home")
+    else if (session.error instanceof ApiError && session.error.status === 401) resetScope()
+  }, [session.data, session.error, router, resetScope])
 
   const nameRef = React.useRef<HTMLInputElement>(null)
   const emailRef = React.useRef<HTMLInputElement>(null)
