@@ -9,6 +9,7 @@ export const queryKeys = {
 
   workspace: (workspaceId: string) => ["workspaces", workspaceId] as const,
   members: (workspaceId: string) => ["workspaces", workspaceId, "members"] as const,
+  billing: (workspaceId: string) => ["workspaces", workspaceId, "billing"] as const,
   clients: (workspaceId: string) => ["workspaces", workspaceId, "clients"] as const,
 
   client: (scope: Scope) => ["clients", scope.clientId] as const,
@@ -29,4 +30,12 @@ export const queryKeys = {
   media: (scope: Scope) => ["clients", scope.clientId, "media"] as const,
   mediaList: (scope: Scope) => ["clients", scope.clientId, "media", "list"] as const,
   mediaItem: (scope: Scope, id: string) => ["clients", scope.clientId, "media", "item", id] as const,
+
+  analytics: (scope: Scope) => ["clients", scope.clientId, "analytics"] as const,
+  analyticsAccounts: (scope: Scope) => ["clients", scope.clientId, "analytics", "accounts"] as const,
+  analyticsOverview: (scope: Scope, accountId: string, range: number) =>
+    ["clients", scope.clientId, "analytics", "overview", accountId, range] as const,
+  analyticsPosts: (scope: Scope, accountId: string, query: object) =>
+    ["clients", scope.clientId, "analytics", "posts", accountId, query] as const,
+  analyticsPost: (scope: Scope, variantId: string) => ["clients", scope.clientId, "analytics", "post", variantId] as const,
 }

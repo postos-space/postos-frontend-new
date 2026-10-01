@@ -5,6 +5,7 @@ export * from "./services"
 export type * from "./types"
 
 export * from "./hooks/use-auth"
+export * from "./hooks/use-billing"
 export * from "./hooks/use-clients"
 export * from "./hooks/use-conversations"
 export * from "./hooks/use-media"

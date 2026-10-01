@@ -101,7 +101,7 @@ function CampaignCard({ conversation }: { conversation: ConversationListItem }) 
       spotlightColor="rgba(255, 255, 255, 0.07)"
       className="group rounded-[22px] border border-edge bg-card transition-colors hover:border-edge-strong"
     >
-      <div className="relative flex h-24 items-end overflow-hidden border-b border-edge bg-[radial-gradient(120%_120%_at_0%_0%,#262040_0%,#121212_60%)] p-4">
+      <div className="relative flex h-24 items-end overflow-hidden border-b border-edge bg-[radial-gradient(120%_120%_at_0%_0%,color-mix(in_srgb,var(--app-accent)_20%,var(--app-card))_0%,var(--app-panel)_60%)] p-4">
         <MessageSquareTextIcon className="size-6 text-fg-soft/70 transition-transform duration-500 group-hover:scale-110" />
       </div>
       <div className="relative p-4">

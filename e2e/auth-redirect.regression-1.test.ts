@@ -28,15 +28,20 @@ test("a signed-out visitor sees the form and the page doesn't probe the session"
   const { requests } = await mockApi(page, { signedIn: false })
   await page.goto("/login")
   await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
-  await page.waitForTimeout(500)
+  await page.waitForLoadState("networkidle")
   expect(requests.filter((request) => request.path.startsWith("/auth/"))).toEqual([])
 })
 
-test("an expired session with a remembered scope stays on the form", async ({ page }) => {
+test("an expired session with a remembered scope stays on the form and forgets the scope", async ({ page }) => {
   await rememberScope(page)
   await mockApi(page, { signedIn: false })
+  const probe = page.waitForResponse((response) => response.url().endsWith("/auth/me"))
   await page.goto("/login")
+
+  expect((await probe).status()).toBe(401)
   await expect(page.getByRole("button", { name: "Log In" })).toBeVisible()
-  await page.waitForTimeout(500)
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("postos.ui.v2") ?? "{}").state?.workspaceId ?? null))
+    .toBeNull()
   await expect(page).toHaveURL(/\/login$/)
 })

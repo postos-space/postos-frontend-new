@@ -2,12 +2,12 @@
 
 import * as React from "react"
 import { usePathname } from "next/navigation"
-import { MenuIcon, PlusIcon, ZapIcon } from "lucide-react"
-import { toast } from "sonner"
+import { MenuIcon, PlusIcon } from "lucide-react"
 
+import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
 import { ButtonLink } from "@/components/ui/button"
-import StarBorder from "@/components/reactbits/StarBorder"
 import { titleFor } from "./nav"
+import { UpgradeButton } from "./upgrade-button"
 
 export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const pathname = usePathname()
@@ -25,22 +25,14 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
       </button>
       <h1 className="min-w-0 flex-1 truncate text-[20px] tracking-[0.02em] text-fg">{title}</h1>
 
-      {/* Wrapped: StarBorder's own inline-block would override a `hidden` class. */}
-      <span className="hidden sm:block">
-        <StarBorder
-          color="#d8ff5b"
-          speed="5s"
-          thickness={1.5}
-          className="rounded-[12px]"
-          innerClassName="flex h-[42px] items-center gap-2 rounded-[11px] border-[#d8ff5b]/40 bg-black px-5 text-[15px] tracking-[0.02em] text-white"
-          onClick={() =>
-            toast("Plans aren’t wired up yet", { description: "Billing arrives with the backend." })
-          }
-        >
-          <ZapIcon className="size-4 fill-[#ffd43b] text-[#ffd43b]" />
-          Upgrade
-        </StarBorder>
-      </span>
+      <AnimatedThemeToggler
+        aria-label="Toggle light and dark mode"
+        className="flex size-[44px] shrink-0 items-center justify-center rounded-[12px] border border-edge text-fg-soft transition-colors hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        iconClassName="size-[18px]"
+        duration={500}
+      />
+
+      <UpgradeButton className="hidden sm:block" />
 
       <ButtonLink
         href="/create"

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
   DndContext,
@@ -13,6 +14,8 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
+  type Modifier,
 } from "@dnd-kit/core"
 import {
   addDays,
@@ -74,6 +77,21 @@ const SCOPES: { id: Scope; label: string }[] = [
   { id: "published", label: "Published" },
 ]
 
+/**
+ * The drag preview is a small chip, but dnd-kit lines its top-left up with the
+ * (much larger) card you picked up. Shift it so the cursor sits on the chip's
+ * platform icon, wherever on the card you grabbed it.
+ */
+const pinToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  if (!activatorEvent || !draggingNodeRect || !("clientX" in activatorEvent)) return transform
+  const { clientX, clientY } = activatorEvent as PointerEvent
+  return {
+    ...transform,
+    x: transform.x + (clientX - draggingNodeRect.left) - 20,
+    y: transform.y + (clientY - draggingNodeRect.top) - 18,
+  }
+}
+
 function ScheduleView() {
   const now = useNow()
   const router = useRouter()
@@ -84,6 +102,8 @@ function ScheduleView() {
   const [query, setQuery] = React.useState("")
   const [scopes, setScopes] = React.useState<Scope[]>(["drafts", "queued", "published"])
   const [dragId, setDragId] = React.useState<string | null>(null)
+  // Where the post would land if dropped now, shown on the drag preview.
+  const [dropHint, setDropHint] = React.useState<string | null>(null)
   const [filling, setFilling] = React.useState(false)
   const openId = params.get("post")
   const setOpenId = (id: string | null) => router.replace(id ? `/schedule?post=${id}` : "/schedule", { scroll: false })
@@ -164,38 +184,110 @@ function ScheduleView() {
     void actions.schedule(post.id, target.toISOString())
   }
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    setDragId(null)
-    const post = posts.find((item) => item.id === active.id)
-    if (!post || !over) return
+  // The latest pointer position while dragging. dnd-kit's droppable rects are
+  // measured when the drag starts, so they drift once the planner auto-scrolls;
+  // the slot is read from the live layout under this point instead.
+  const pointer = React.useRef<{ x: number; y: number } | null>(null)
 
-    if (over.id === "tray") {
+  /** The week-grid time `offset` px below the top of that day's column, snapped to 15 minutes. */
+  const timeInSlot = (dayIso: string, offset: number) => {
+    const { start } = hourRange(onCalendar.filter((item) => isSameWeek(new Date(item.scheduledAt!), weekStart, { weekStartsOn: 1 })))
+    const minutes = Math.min(23 * 60 + 45, Math.round((start * 60 + (Math.max(0, offset) / PX_PER_HOUR) * 60) / 15) * 15)
+    return setMinutes(setHours(startOfDay(parseISO(dayIso)), Math.floor(minutes / 60)), minutes % 60)
+  }
+
+  /** Month grid: keep the post's time on the new day, or take the day's first best time. */
+  const timeOnDay = (post: PostSummary, dayIso: string) => {
+    const date = parseISO(dayIso)
+    return post.scheduledAt
+      ? combine(date, format(new Date(post.scheduledAt), "HH:mm"))
+      : (BEST_TIMES.map((time) => combine(date, time)).find((candidate) => !isBefore(candidate, new Date())) ??
+          combine(date, BEST_TIMES[0]))
+  }
+
+  /** Where `post` lands if dropped at (x, y) on screen: a time, "tray" to unschedule, or nothing. */
+  const targetAt = (post: PostSummary, x: number, y: number): Date | "tray" | null => {
+    const zone = document
+      .elementsFromPoint(x, y)
+      .find((node): node is HTMLElement => node instanceof HTMLElement && !!node.dataset.drop)
+    const id = zone?.dataset.drop
+    if (!zone || !id) return null
+    if (id === "tray") return "tray"
+    const slot = /^slot:(\d{4}-\d{2}-\d{2})$/.exec(id)
+    if (slot) return timeInSlot(slot[1], y - zone.getBoundingClientRect().top)
+    const day = /^day:(\d{4}-\d{2}-\d{2})$/.exec(id)
+    return day ? timeOnDay(post, day[1]) : null
+  }
+
+  /** Keyboard drags have no pointer: use dnd-kit's own target and the card's top edge. */
+  const keyboardTarget = ({ active, over }: DragEndEvent, post: PostSummary): Date | "tray" | null => {
+    if (!over) return null
+    if (over.id === "tray") return "tray"
+    const slot = /^slot:(\d{4}-\d{2}-\d{2})$/.exec(String(over.id))
+    if (slot) return timeInSlot(slot[1], (active.rect.current.translated?.top ?? over.rect.top) - over.rect.top)
+    const day = /^day:(\d{4}-\d{2}-\d{2})$/.exec(String(over.id))
+    return day ? timeOnDay(post, day[1]) : null
+  }
+
+  const hintFor = (post: PostSummary, target: Date | "tray" | null) =>
+    target === "tray"
+      ? canUnschedule(post.status)
+        ? "Back to drafts"
+        : null
+      : target
+        ? format(target, "EEE d MMM · HH:mm")
+        : null
+
+  // Keep the preview's time in step with the pointer — including while the planner auto-scrolls.
+  const latest = React.useRef({ targetAt, hintFor })
+  React.useEffect(() => {
+    latest.current = { targetAt, hintFor }
+  })
+  React.useEffect(() => {
+    const post = posts.find((item) => item.id === dragId)
+    if (!post) return
+    const update = () => {
+      const at = pointer.current
+      if (!at) return
+      const hint = latest.current.hintFor(post, latest.current.targetAt(post, at.x, at.y))
+      setDropHint((current) => (current === hint ? current : hint))
+    }
+    const onMove = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY }
+      update()
+    }
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("scroll", update, true)
+    return () => {
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("scroll", update, true)
+    }
+  }, [dragId, posts])
+
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
+    pointer.current = activatorEvent && "clientX" in activatorEvent
+      ? { x: (activatorEvent as PointerEvent).clientX, y: (activatorEvent as PointerEvent).clientY }
+      : null
+    setDragId(String(active.id))
+  }
+
+  const endDrag = () => {
+    setDragId(null)
+    setDropHint(null)
+    pointer.current = null
+  }
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const post = posts.find((item) => item.id === event.active.id)
+    const at = pointer.current
+    const target = post ? (at ? targetAt(post, at.x, at.y) : keyboardTarget(event, post)) : null
+    endDrag()
+    if (!post || !target) return
+    if (target === "tray") {
       if (canUnschedule(post.status)) actions.unschedule(post.id)
       return
     }
-
-    // Week grid: the card's top edge picks the time, snapped to 15 minutes.
-    const slot = /^slot:(\d{4}-\d{2}-\d{2})$/.exec(String(over.id))
-    if (slot) {
-      const translated = active.rect.current.translated
-      if (!translated) return
-      const { start } = hourRange(onCalendar.filter((item) => isSameWeek(new Date(item.scheduledAt!), weekStart, { weekStartsOn: 1 })))
-      const y = Math.max(0, translated.top - over.rect.top)
-      const minutes = Math.min(23 * 60 + 45, Math.round((start * 60 + (y / PX_PER_HOUR) * 60) / 15) * 15)
-      place(post, setMinutes(setHours(startOfDay(parseISO(slot[1])), Math.floor(minutes / 60)), minutes % 60))
-      return
-    }
-
-    // Month grid: keep the post's time, or take the day's first best time.
-    const day = /^day:(\d{4}-\d{2}-\d{2})$/.exec(String(over.id))
-    if (day) {
-      const date = parseISO(day[1])
-      const target = post.scheduledAt
-        ? combine(date, format(new Date(post.scheduledAt), "HH:mm"))
-        : (BEST_TIMES.map((time) => combine(date, time)).find((candidate) => !isBefore(candidate, new Date())) ??
-          combine(date, BEST_TIMES[0]))
-      place(post, target)
-    }
+    place(post, target)
   }
 
   const firstName = (user.name || "there").split(/\s+/)[0]
@@ -356,8 +448,8 @@ function ScheduleView() {
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
-        onDragStart={({ active }) => setDragId(String(active.id))}
-        onDragCancel={() => setDragId(null)}
+        onDragStart={onDragStart}
+        onDragCancel={endDrag}
         onDragEnd={onDragEnd}
       >
         {postsQuery.isError ? (
@@ -383,13 +475,22 @@ function ScheduleView() {
           )}
         </div>
 
-        <DragOverlay dropAnimation={{ duration: 160, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
-          {dragging ? (
-            <div className="w-52 rotate-[-2deg] rounded-xl shadow-2xl">
-              <PostChip post={dragging} draggable={false} showTime={false} className="bg-card py-2" />
-            </div>
-          ) : null}
-        </DragOverlay>
+        {/* In a portal: <main>'s entrance animation leaves a transform that would offset a fixed overlay. */}
+        {createPortal(
+          <DragOverlay modifiers={[pinToCursor]} dropAnimation={{ duration: 160, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
+            {dragging ? (
+              <div className="w-56 cursor-grabbing rounded-xl shadow-2xl">
+                <PostChip post={dragging} draggable={false} showTime={false} className="bg-card py-2" />
+                {dropHint ? (
+                  <span className="mt-1 inline-block rounded-md bg-fg px-2 py-0.5 text-[11.5px] font-medium text-bg tabular-nums">
+                    {dropHint}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </DragOverlay>,
+          document.body,
+        )}
       </DndContext>
 
       <Modal open={!!openId} onOpenChange={(next) => !next && setOpenId(null)} bare className="max-w-lg">
@@ -433,6 +534,7 @@ function Tray({ drafts, onOpen }: { drafts: PostSummary[]; onOpen: (post: PostSu
   return (
     <section
       ref={setNodeRef}
+      data-drop="tray"
       className={cn(
         "mt-6 rounded-[22px] border border-dashed p-3 transition-colors",
         isOver ? "border-accent/50 bg-accent-soft" : "border-edge-strong",

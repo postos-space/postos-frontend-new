@@ -57,7 +57,7 @@ export function PostChip({
         !locked && draggable && "cursor-grab active:cursor-grabbing",
         className,
       )}
-      style={{ boxShadow: `inset 2px 0 0 ${PLATFORMS[lead].color === "#0f1419" ? "#e7e7e7" : PLATFORMS[lead].color}` }}
+      style={{ boxShadow: `inset 2px 0 0 ${PLATFORMS[lead].color === "#0f1419" ? "var(--app-fg)" : PLATFORMS[lead].color}` }}
     >
       <PlatformTile platform={lead} className="size-4 shrink-0 rounded-[4px] ring-0" glyphClassName="size-2.5" />
       {showTime && post.scheduledAt ? (
@@ -87,6 +87,7 @@ function DayCell({
   return (
     <div
       ref={setNodeRef}
+      data-drop={past ? undefined : dayId(date)}
       className={cn(
         "flex min-h-[124px] flex-col gap-1 border-t border-l border-edge p-1.5 transition-colors",
         !isSameMonth(date, month) && "bg-fg/[0.035]",

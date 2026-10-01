@@ -12,7 +12,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary: "bg-raised text-fg hover:bg-hover border border-edge",
   ghost: "text-fg-soft hover:bg-hover hover:text-fg",
   outline: "border border-edge-strong text-fg hover:bg-hover",
-  accent: "bg-accent text-black hover:brightness-110",
+  accent: "bg-accent text-bg hover:brightness-110",
   danger: "bg-bad/15 text-bad border border-bad/30 hover:bg-bad/25",
 }
 

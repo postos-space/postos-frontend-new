@@ -288,3 +288,153 @@ export type ScheduleResponse = {
 }
 
 export type PostStatusResponse = { id: string; status: PostStatus }
+
+/* --------------------------------- Billing --------------------------------- */
+
+export type BillingPlan = "FREE" | "CREATOR" | "AGENCY"
+
+export type PaidPlan = Exclude<BillingPlan, "FREE">
+
+export type BillingInterval = "MONTHLY" | "YEARLY"
+
+/** `amount` is in the smallest currency unit (paise for INR). */
+export type PlanPrice = { plan: PaidPlan; interval: BillingInterval; amount: number; currency: string }
+
+export type Payment = {
+  id: string
+  plan: PaidPlan
+  interval: BillingInterval
+  amount: number
+  currency: string
+  status: "CREATED" | "PAID" | "FAILED"
+  paidAt: string | null
+  periodEnd: string | null
+  createdAt: string
+}
+
+export type Billing = {
+  /** The plan in force now; a lapsed paid plan reads FREE. */
+  plan: BillingPlan
+  interval: BillingInterval | null
+  renewsAt: string | null
+  checkoutEnabled: boolean
+  testMode: boolean
+  prices: PlanPrice[]
+  payments: Payment[]
+}
+
+export type CheckoutInput = { plan: PaidPlan; interval: BillingInterval }
+
+export type Checkout = {
+  keyId: string
+  orderId: string
+  amount: number
+  currency: string
+  plan: PaidPlan
+  interval: BillingInterval
+  description: string
+  prefill: { name: string; email: string }
+}
+
+export type ConfirmPaymentInput = { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
+
+/* -------------------------------- Analytics -------------------------------- */
+
+export type AnalyticsRange = 7 | 30 | 90
+export type MetricKind = "count" | "percent"
+
+export type AnalyticsUnavailable = { cause: "NO_API" | "UNSUPPORTED"; message: string }
+
+export type AnalyticsAccount = {
+  id: string
+  platform: ApiPlatform
+  accountType: "PERSON" | "ORGANIZATION"
+  accountName: string
+  avatarUrl: string | null
+  status: SocialAccountStatus
+  followerCount: number | null
+  lastSyncedAt: string | null
+  /** Must reconnect to grant analytics permissions; publishing is unaffected. */
+  needsReconnect: boolean
+  missingScopes: string[]
+  unavailable: AnalyticsUnavailable | null
+}
+
+export type DerivedMetric = {
+  value: number
+  /** % change vs the previous window of the same length (0 with no baseline). */
+  delta: number
+  /** One value per day, oldest first; null = not reported yet. */
+  series: (number | null)[]
+  kind: MetricKind
+  averaged: boolean
+  estimated: boolean
+}
+
+export type MetricCard = { metric: string; label: string; derived: DerivedMetric }
+
+export type AnalyticsOverview = {
+  account: AnalyticsAccount
+  range: AnalyticsRange
+  state: "READY" | "AWAITING_FIRST_SYNC" | "UNAVAILABLE"
+  followers: { total: number | null; growthMetric: "follows" | "followers" | null; growth: DerivedMetric | null } | null
+  cards: MetricCard[]
+  engagement: { rate: DerivedMetric; formula: string | null; parts: MetricCard[] } | null
+  chart: { labels: string[]; defaultMetric: string; metrics: MetricCard[] } | null
+  calculatedNote: string | null
+  capturedAt: string | null
+}
+
+export type MetricColumn = { key: string; label: string; kind: MetricKind }
+
+export type AnalyticsPostRow = {
+  variantId: string
+  postId: string
+  caption: string
+  publishedAt: string
+  externalPostUrl: string | null
+  mediaId: string | null
+  stats: Record<string, number>
+}
+
+export type AnalyticsPostsRange = "7" | "30" | "90" | "all"
+
+export type AnalyticsPostsQuery = {
+  range?: AnalyticsPostsRange
+  sort?: string
+  dir?: "asc" | "desc"
+  page?: number
+  pageSize?: number
+}
+
+export type AnalyticsPostsPage = {
+  columns: MetricColumn[]
+  rows: AnalyticsPostRow[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+  sort: string
+  dir: "asc" | "desc"
+  range: AnalyticsRange | null
+}
+
+export type AnalyticsPostDetail = {
+  variantId: string
+  postId: string
+  account: AnalyticsAccount
+  caption: string
+  publishedAt: string
+  externalPostUrl: string | null
+  mediaIds: string[]
+  syncedAt: string | null
+  nextSyncAt: string | null
+  tiles: {
+    key: string
+    label: string
+    kind: MetricKind
+    value: number | null
+    isPrimary: boolean
+    history: { date: string; value: number }[]
+  }[]
+}

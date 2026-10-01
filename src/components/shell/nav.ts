@@ -1,5 +1,6 @@
 import {
   CalendarClockIcon,
+  ChartColumnIcon,
   CompassIcon,
   FolderIcon,
   ImagesIcon,
@@ -7,6 +8,7 @@ import {
   Link2Icon,
   PaletteIcon,
   SettingsIcon,
+  SparklesIcon,
   SquarePlusIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -26,6 +28,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
       { href: "/home", label: "Explore", icon: CompassIcon },
       { href: "/create", label: "Create", icon: SquarePlusIcon },
       { href: "/schedule", label: "Schedule", icon: CalendarClockIcon, badge: "scheduled" },
+      { href: "/analytics", label: "Analytics", icon: ChartColumnIcon },
     ],
   },
   {
@@ -41,6 +44,7 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     label: "Resources",
     items: [
       { href: "/settings", label: "Settings", icon: SettingsIcon },
+      { href: "/upgrade", label: "Plans", icon: SparklesIcon },
       { href: "#support", label: "Support", icon: LifeBuoyIcon },
     ],
   },
@@ -53,11 +57,13 @@ export function titleFor(pathname: string) {
     home: "Explore",
     create: "Create",
     schedule: "Schedule",
+    analytics: "Analytics",
     campaigns: "Campaigns",
     assets: "Assets",
     brandkit: "Brandkit",
     connections: "Connections",
     settings: "Settings",
+    upgrade: "Upgrade",
   }
   return map[section] ?? "PostOS"
 }

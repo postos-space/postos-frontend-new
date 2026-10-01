@@ -10,7 +10,7 @@ export const PopoverTrigger = Base.Trigger
 export const PopoverClose = Base.Close
 
 export const floatingSurface =
-  "z-50 rounded-2xl border border-edge-strong bg-raised text-fg shadow-[0_24px_60px_-12px_rgb(0_0_0/0.75)] outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0"
+  "z-50 rounded-2xl border border-edge-strong bg-raised text-fg shadow-[0_24px_60px_-12px_var(--app-shadow)] outline-none origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0"
 
 export function PopoverContent({
   children,

@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { DM_Sans, Geist_Mono } from "next/font/google"
 
 import { Providers } from "@/components/providers"
+import { SmoothCursor } from "@/components/ui/smooth-cursor"
+import { THEME_INIT_SCRIPT } from "@/hooks/use-theme"
 import "./globals.css"
 
 const sans = DM_Sans({
@@ -27,9 +29,19 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`}>
+    // Dark by default; the inline script flips to light before first paint.
+    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased dark`} suppressHydrationWarning>
+      <head>
+        {/* `text/plain` on the client: React warns about rendering <script>, and it has already run. */}
+        <script
+          type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+      </head>
       <body>
         <Providers>{children}</Providers>
+        <SmoothCursor />
       </body>
     </html>
   )

@@ -252,7 +252,7 @@ function NextUp({ post }: { post?: PostSummary }) {
         style={{ background: `radial-gradient(120% 120% at 15% 10%, ${color}, #0c0c0c 70%)` }}
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-      <span className="absolute top-5 left-5 flex items-center gap-2 rounded-full bg-black/55 py-1 pr-3 pl-1 text-[12.5px] text-fg backdrop-blur">
+      <span className="absolute top-5 left-5 flex items-center gap-2 rounded-full bg-black/55 py-1 pr-3 pl-1 text-[12.5px] text-white backdrop-blur">
         <span className="flex -space-x-1">
           {platforms.map((platform) => (
             <PlatformTile key={platform} platform={platform} className="size-6 rounded-full" glyphClassName="size-3" />

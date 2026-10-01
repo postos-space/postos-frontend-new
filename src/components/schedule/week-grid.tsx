@@ -165,6 +165,7 @@ function DayColumn({ day, now, children }: { day: Date; now: number; children: R
   return (
     <div
       ref={setNodeRef}
+      data-drop={past ? undefined : slotId(day)}
       className={cn(
         "relative rounded-[18px] transition-colors",
         isWeekend(day) ? "bg-raised/45" : "bg-transparent",
@@ -352,7 +353,7 @@ function CardAction({
           event.stopPropagation()
           actions.publish(post.id)
         }}
-        className={cn(base, "bg-[#151515] text-white hover:bg-black")}
+        className={cn(base, onColour ? "bg-[#151515] text-white hover:bg-black" : "bg-fg text-bg hover:bg-fg/85")}
       >
         <SendIcon className="size-3.5" />
         Post now

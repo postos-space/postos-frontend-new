@@ -185,7 +185,7 @@ function MediaTile({ media, onOpen }: { media: Media; onOpen: () => void }) {
       >
         <MediaImage media={media} className="w-full" />
         {media.status !== "READY" ? (
-          <span className="absolute top-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-fg-soft capitalize backdrop-blur">
+          <span className="absolute top-3 right-3 rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white/80 capitalize backdrop-blur">
             {media.status.toLowerCase()}
           </span>
         ) : null}

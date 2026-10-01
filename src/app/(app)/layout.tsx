@@ -10,7 +10,7 @@ import { useSession } from "@/api/hooks/use-auth"
 import { useClients } from "@/api/hooks/use-clients"
 import { ScopeProvider, type ScopeValue } from "@/api/scope-context"
 import { useHydrated } from "@/hooks/use-hydrated"
-import { cn } from "@/lib/cn"
+import { useTheme } from "@/hooks/use-theme"
 import { useStore } from "@/lib/store"
 import { BrandOnboarding } from "@/components/brand/brand-onboarding"
 import { ErrorState, PageLoader } from "@/components/ui/loader"
@@ -30,6 +30,7 @@ function sectionKey(pathname: string) {
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   const hydrated = useHydrated()
+  const theme = useTheme()
   const router = useRouter()
   const session = useSession()
   const storedWorkspaceId = useStore((state) => state.workspaceId)
@@ -105,10 +106,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-bg text-fg [color-scheme:dark]">
+    <div className="flex h-dvh overflow-hidden bg-bg text-fg [color-scheme:dark] light:[color-scheme:light]">
       {body}
       <Toaster
-        theme="dark"
+        theme={theme}
         position="bottom-right"
         toastOptions={{
           style: {
@@ -157,12 +158,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 flex-col bg-bg text-fg transition-colors duration-300",
-          pathname.startsWith("/schedule") && "surface-cream",
-        )}
-      >
+      <div className="flex min-w-0 flex-1 flex-col bg-bg text-fg">
         <TopBar onOpenNav={() => setNavOpen(true)} />
         <main key={sectionKey(pathname)} className="animate-rise-in scroll-slim min-h-0 flex-1 overflow-y-auto">
           {children}

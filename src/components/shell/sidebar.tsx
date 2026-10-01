@@ -83,7 +83,10 @@ export function Sidebar({ onNavigate, forceExpanded }: { onNavigate?: () => void
           {collapsed ? (
             <Image src="/short-logo.png" alt="PostOS" width={564} height={564} className="size-8" priority />
           ) : (
-            <Image src="/postos-logo-dark.png" alt="PostOS" width={907} height={261} className="h-[26px] w-auto" priority />
+            <>
+              <Image src="/postos-logo-dark.png" alt="PostOS" width={907} height={261} className="h-[26px] w-auto light:hidden" priority />
+              <Image src="/postos-logo.png" alt="PostOS" width={907} height={261} className="hidden h-[26px] w-auto light:block" priority />
+            </>
           )}
         </Link>
         {!collapsed && !forceExpanded ? (

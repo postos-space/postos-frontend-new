@@ -180,7 +180,7 @@ export function Composer({
   return (
     <div
       className={cn(
-        "rounded-[22px] border border-edge-strong shadow-[0_30px_80px_-30px_rgb(0_0_0/0.9)] transition-[border-color,box-shadow] duration-200 focus-within:border-white/25",
+        "rounded-[22px] border border-edge-strong shadow-[0_30px_80px_-30px_var(--app-shadow)] transition-[border-color,box-shadow] duration-200 focus-within:border-fg/25",
         className,
       )}
     >

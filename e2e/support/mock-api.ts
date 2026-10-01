@@ -1,6 +1,11 @@
 import type { Page, Route } from "@playwright/test"
 
 import type {
+  AnalyticsAccount,
+  AnalyticsOverview,
+  AnalyticsPostDetail,
+  AnalyticsPostsPage,
+  Billing,
   BrandProfile,
   Client,
   ConversationDetail,
@@ -36,6 +41,16 @@ export type MockState = {
   previews: PostPreview[]
   conversations: ConversationListItem[]
   conversationDetails: ConversationDetail[]
+  billing: Billing
+  analytics: {
+    accounts: AnalyticsAccount[]
+    /** Keyed by account id. */
+    overviews: Record<string, AnalyticsOverview>
+    /** Keyed by account id; served for every query. */
+    posts: Record<string, AnalyticsPostsPage>
+    /** Keyed by variant id. */
+    postDetails: Record<string, AnalyticsPostDetail>
+  }
 }
 
 export type RecordedRequest = { method: string; path: string; body: unknown }
@@ -51,6 +66,24 @@ export function client(overrides: Partial<Client> = {}): Client {
     archivedAt: null,
     createdAt: NOW,
     updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+export function billing(overrides: Partial<Billing> = {}): Billing {
+  return {
+    plan: "FREE",
+    interval: null,
+    renewsAt: null,
+    checkoutEnabled: true,
+    testMode: true,
+    prices: [
+      { plan: "CREATOR", interval: "MONTHLY", amount: 149900, currency: "INR" },
+      { plan: "CREATOR", interval: "YEARLY", amount: 1499000, currency: "INR" },
+      { plan: "AGENCY", interval: "MONTHLY", amount: 799900, currency: "INR" },
+      { plan: "AGENCY", interval: "YEARLY", amount: 7999000, currency: "INR" },
+    ],
+    payments: [],
     ...overrides,
   }
 }
@@ -105,6 +138,8 @@ function defaults(): MockState {
     previews: [],
     conversations: [],
     conversationDetails: [],
+    billing: billing(),
+    analytics: { accounts: [], overviews: {}, posts: {}, postDetails: {} },
   }
 }
 
@@ -144,6 +179,33 @@ export async function mockApi(page: Page, overrides: Partial<MockState> = {}) {
     }
     if (parts[0] === "workspaces" && parts[2] === "members") return json(route, 200, state.members)
 
+    // /workspaces/:w/billing[/checkout|/confirm]
+    if (parts[0] === "workspaces" && parts[2] === "billing") {
+      if (parts.length === 3) return json(route, 200, state.billing)
+      if (parts[3] === "checkout") {
+        const { plan, interval } = body as { plan: "CREATOR" | "AGENCY"; interval: "MONTHLY" | "YEARLY" }
+        const price = state.billing.prices.find((entry) => entry.plan === plan && entry.interval === interval)!
+        return json(route, 201, {
+          keyId: "rzp_test_mock",
+          orderId: "order_mock1",
+          amount: price.amount,
+          currency: price.currency,
+          plan,
+          interval,
+          description: `PostOS ${plan}`,
+          prefill: { name: state.session.user.name, email: state.session.user.email },
+        })
+      }
+      if (parts[3] === "confirm") {
+        const order = requests.findLast((entry) => entry.path.endsWith("/billing/checkout"))?.body as {
+          plan: "CREATOR" | "AGENCY"
+          interval: "MONTHLY" | "YEARLY"
+        }
+        state.billing = { ...state.billing, plan: order.plan, interval: order.interval, renewsAt: "2026-11-01T09:00:00.000Z" }
+        return json(route, 200, state.billing)
+      }
+    }
+
     // /workspaces/:w/clients[/:c[/...]]
     if (parts[0] === "workspaces" && parts[2] === "clients") {
       if (parts.length === 3) return json(route, 200, { items: state.clients, nextCursor: null })
@@ -178,6 +240,22 @@ export async function mockApi(page: Page, overrides: Partial<MockState> = {}) {
         return state.profile ? json(route, 200, state.profile) : notFound(route, "Brand profile")
       }
       if (rest[0] === "social-accounts" && rest.length === 1) return json(route, 200, state.accounts)
+      if (rest[0] === "analytics") {
+        const { analytics } = state
+        if (rest[1] === "accounts" && rest.length === 2) return json(route, 200, analytics.accounts)
+        if (rest[1] === "accounts" && rest[3] === "overview") {
+          const overview = analytics.overviews[rest[2]]
+          return overview ? json(route, 200, overview) : notFound(route, "Account")
+        }
+        if (rest[1] === "accounts" && rest[3] === "posts") {
+          const page = analytics.posts[rest[2]]
+          return page ? json(route, 200, page) : notFound(route, "Account")
+        }
+        if (rest[1] === "posts") {
+          const detail = analytics.postDetails[rest[2]]
+          return detail ? json(route, 200, detail) : notFound(route, "Post")
+        }
+      }
       if (rest[0] === "media") {
         if (rest.length === 1) return json(route, 200, { items: state.media, nextCursor: null })
         const item = state.media.find((entry) => entry.id === rest[1])
@@ -208,6 +286,35 @@ export async function mockApi(page: Page, overrides: Partial<MockState> = {}) {
   })
 
   return { state, requests }
+}
+
+export type CheckoutMode = "success" | "dismiss" | "fail"
+
+/**
+ * Replaces Razorpay's checkout.js with a stub that answers at once: pays,
+ * closes, or reports a failed attempt and closes. The options the app passed
+ * are kept on `window.__rzpOptions`.
+ */
+export async function stubRazorpay(page: Page, mode: CheckoutMode = "success") {
+  await page.route("https://checkout.razorpay.com/v1/checkout.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        window.Razorpay = function (options) { this.options = options; this.handlers = {}; window.__rzpOptions = options; };
+        window.Razorpay.prototype.on = function (event, callback) { this.handlers[event] = callback; };
+        window.Razorpay.prototype.open = function () {
+          const options = this.options, handlers = this.handlers;
+          setTimeout(() => {
+            if (${JSON.stringify(mode)} === "success") {
+              options.handler({ razorpay_order_id: options.order_id, razorpay_payment_id: "pay_mock1", razorpay_signature: "sig_mock" });
+            } else {
+              if (${JSON.stringify(mode)} === "fail") handlers["payment.failed"]?.({ error: { description: "Card declined." } });
+              options.modal.ondismiss();
+            }
+          }, 50);
+        };`,
+    }),
+  )
 }
 
 /** Console errors, collected from page load onwards. */
