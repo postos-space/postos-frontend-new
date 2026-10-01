@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PostOS — new frontend
 
-## Getting Started
-
-First, run the development server:
+Next.js 16 (App Router) + Tailwind CSS v4 + TypeScript, talking to the PostOS API (`postosBuild/apps/api`) with
+axios and TanStack Query.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The API must be running (default `http://localhost:4000/api/v1`) with `CORS_ORIGINS` including
+`http://localhost:3000` and `WEB_URL=http://localhost:3000` (OAuth callbacks redirect back here). To point at another
+API, set `NEXT_PUBLIC_API_URL` in `.env.local`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Open http://localhost:3000 → sign up (creates a user and workspace) → create your first brand → dashboard.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Routes
 
-## Learn More
+| Route              | What                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `/signup` `/login` | Auth, with the halftone showreel                                                           |
+| `/home`            | Explore: playbooks, this week (next up + stats), recent drafts, latest images               |
+| `/create`          | New campaign: brief composer (channels, image attachments). Accepts `?prompt=&media=`      |
+| `/campaigns`       | Campaigns (agent conversations): search, delete                                            |
+| `/campaigns/[id]`  | Transcript with the publisher agent; drafts render as post cards you can approve / schedule |
+| `/schedule`        | Planner: week time-grid (drag to a day *and* time), month, queue, published. `?post=<id>`  |
+| `/assets`          | Media library: upload (JPEG/PNG), preview, delete, “use in a post”                          |
+| `/connections`     | Social accounts: OAuth connect / reconnect / disconnect, Facebook Page picker              |
+| `/brandkit`        | Brand (client) details and brand profile the agent reads                                   |
+| `/settings`        | Account, workspace name + members, brands (create / switch / archive)                      |
 
-To learn more about Next.js, take a look at the following resources:
+`⌘K` / `Ctrl+K` starts a new campaign from anywhere.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data layer
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/api/
+  client.ts           axios instance: cookie session, CSRF header, single-flight 401 → /auth/refresh → retry, ApiError
+  types.ts            API response / request shapes (mirrors apps/api/openapi.json)
+  services/           one module per API domain — plain axios calls
+    auth.ts  workspaces.ts  clients.ts  conversations.ts  posts.ts  social-accounts.ts  media.ts
+  query-keys.ts       TanStack Query key factory
+  hooks/              React Query hooks per domain (queries + mutations with cache invalidation)
+  scope-context.tsx   the active workspace + brand, provided by app/(app)/layout.tsx
+```
 
-## Deploy on Vercel
+- Auth is the API's httpOnly cookie session. The CSRF token returned by login / signup / refresh / me is kept in
+  memory and sent as `x-csrf-token` on POST / PUT / PATCH / DELETE.
+- The API is agency-shaped (workspace → clients). The app works on one **brand** (client) at a time; the choice is
+  remembered in `lib/store.ts` (UI preferences only — no server data is persisted locally).
+- The agent replies in one request; `useMessageSends` (mutation state) keeps the “thinking” state and failed-send retry
+  alive across the `/create` → `/campaigns/<id>` navigation.
+- OAuth callbacks land on `/workspaces/[workspaceId]/clients/[clientId]/connections`, which switches to that brand and
+  forwards the result to `/connections`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/(auth)/             signup + login, sharing the showreel layout
+  app/(app)/              dashboard pages; the layout gates on session → workspace → brand
+  components/ui/          primitives on Base UI (dialog, popover, menu, tooltip…) + loaders
+  components/reactbits/   components from reactbits.dev — near-verbatim, edits marked inline
+  components/shell/       sidebar (brand switcher), top bar, nav config
+  components/campaign/    composer, chat view, post card + platform previews, schedule picker, post actions
+  components/schedule/    week time-grid + event cards, month grid (dnd-kit)
+  components/brand/       brand creation / onboarding
+  components/showreel/    WebGL halftone renderer for the auth page
+  components/visual.tsx   decorative visuals drawn in CSS (playbook cards)
+  lib/                    platforms, post-status helpers, scheduling slots, formatting, UI store
+```
+
+## Themes
+
+The dashboard is dark. `/schedule` uses a warm "planner" surface: the `.surface-cream` class in `globals.css`
+re-points the colour tokens, and `app/(app)/layout.tsx` applies it by route.
+
+## Not in the API yet
+
+Editing a draft's text directly (the card's “Request an edit” asks the agent for a revised draft instead), engagement
+metrics, renaming / pinning campaigns, TikTok / YouTube connections, and Google sign-in.

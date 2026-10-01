@@ -1,26 +1,522 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Theme follows the `dark` class on <html> (set in app/layout.tsx, flipped by the theme toggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant light (&:where(:root:not(.dark), :root:not(.dark) *));
+
+/* -------------------------------------------------------------------------- */
+/*  Design tokens                                                              */
+/*                                                                             */
+/*  A quiet, near-monochrome surface so the showreel carries all the colour.   */
+/*  PostOS purple is kept for focus rings and links only.                      */
+/* -------------------------------------------------------------------------- */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-canvas-deep: var(--canvas-deep);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+
+  /* Dashboard (dark) */
+  --color-bg: var(--app-bg);
+  --color-panel: var(--app-panel);
+  --color-card: var(--app-card);
+  --color-raised: var(--app-raised);
+  --color-hover: var(--app-hover);
+  --color-edge: var(--app-edge);
+  --color-edge-strong: var(--app-edge-strong);
+  --color-fg: var(--app-fg);
+  --color-fg-soft: var(--app-fg-soft);
+  --color-muted: var(--app-muted);
+  --color-faint: var(--app-faint);
+  --color-accent: var(--app-accent);
+  --color-accent-soft: var(--app-accent-soft);
+  --color-chart: var(--app-chart);
+  --color-peach: var(--app-peach);
+  --color-ok: var(--app-ok);
+  --color-warn: var(--app-warn);
+  --color-bad: var(--app-bad);
+  --color-pink: var(--app-pink);
+  --color-yellow: var(--app-yellow);
+  --color-blue: var(--app-blue);
+  --color-mint: var(--app-mint);
+
+  --animate-star-movement-bottom: star-movement-bottom linear infinite alternate;
+  --animate-star-movement-top: star-movement-top linear infinite alternate;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --canvas: #f6f1e7;
+  --canvas-deep: #ece5d8;
+  --surface: #fbf8f1;
+  --ink: #151515;
+  --ink-soft: #3b3935;
+  --ink-muted: #6f695f;
+  --line: #e4dccd;
+  --line-strong: #d3c9b8;
+  --brand: #5847f5;
+  --danger: #d92d20;
+  --success: #169160;
+
+  color-scheme: light;
+
+  /* Dashboard: near-black, low-contrast edges, colour only where it means something. */
+  --app-bg: #0a0a0a;
+  --app-panel: #0d0d0d;
+  --app-card: #151515;
+  --app-raised: #1b1b1b;
+  --app-hover: #212121;
+  --app-edge: rgb(255 255 255 / 0.07);
+  --app-edge-strong: rgb(255 255 255 / 0.13);
+  --app-fg: #f3f3f3;
+  --app-fg-soft: #c9c9c9;
+  --app-muted: #8c8c8c;
+  --app-faint: #5e5e5e;
+  --app-accent: #8d80ff;
+  --app-accent-soft: rgb(141 128 255 / 0.14);
+  /* Chart marks: the accent stepped into the dark lightness band (validated vs --app-card). */
+  --app-chart: #8577fb;
+  --app-peach: #f5b58a;
+  --app-ok: #34bd82;
+  --app-warn: #e5a23b;
+  --app-bad: #f0584c;
+  --app-pink: #f6b6dc;
+  --app-yellow: #f6d35b;
+  --app-blue: #bdcff5;
+  --app-mint: #bfe3c6;
+  --app-shadow: rgb(0 0 0 / 0.8);
+}
+
+/*
+ * Light dashboard: the warm off-white "planner" surface, site-wide.
+ * <html class="dark"> is the default (see app/layout.tsx); dropping the class
+ * re-points the same tokens, so components need no variants.
+ */
+:root:not(.dark) {
+  --app-bg: #f6f1e7;
+  --app-panel: #efe9dd;
+  --app-card: #ece5d8;
+  --app-raised: #fbf8f1;
+  --app-hover: #e4dccd;
+  --app-edge: rgb(20 20 20 / 0.08);
+  --app-edge-strong: rgb(20 20 20 / 0.17);
+  --app-fg: #151515;
+  --app-fg-soft: #3b3935;
+  --app-muted: #6f695f;
+  --app-faint: #a39c8f;
+  --app-accent: #5847f5;
+  --app-accent-soft: rgb(88 71 245 / 0.1);
+  --app-chart: #5847f5;
+  --app-peach: #d9824a;
+  --app-ok: #1f8a5b;
+  --app-warn: #a86f1a;
+  --app-bad: #cf3a2f;
+  --app-shadow: rgb(60 45 20 / 0.16);
+}
+:root:not(.dark) .scroll-slim {
+  scrollbar-color: rgb(0 0 0 / 0.18) transparent;
+}
+:root:not(.dark) .bg-grid-dark {
+  background-image:
+    linear-gradient(to right, rgb(0 0 0 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.045) 1px, transparent 1px);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Smooth cursor (components/ui/smooth-cursor.tsx)                            */
+/*                                                                             */
+/*  Only while the component is mounted and enabled (fine pointer, motion OK), */
+/*  so touch devices and reduced-motion users keep the native cursor.          */
+/* -------------------------------------------------------------------------- */
+
+html[data-smooth-cursor],
+html[data-smooth-cursor] * {
+  cursor: none !important;
+}
+html[data-smooth-cursor] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="file"]), textarea, select, [contenteditable="true"]) {
+  cursor: text !important;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Theme toggle (components/ui/animated-theme-toggler.tsx)                    */
+/*                                                                             */
+/*  Scoped to the toggler's in-flight flag so no other view transition is      */
+/*  affected.                                                                  */
+/* -------------------------------------------------------------------------- */
+
+html[data-magicui-theme-vt="active"]::view-transition-old(root),
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  clip-path: var(--magicui-theme-vt-clip-from);
+}
+html[data-magicui-theme-vt="active"]::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration);
+}
+
+@keyframes star-movement-bottom {
+  0% {
+    transform: translate(0%, 0%);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-100%, 0%);
+    opacity: 0;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes star-movement-top {
+  0% {
+    transform: translate(0%, 0%);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(100%, 0%);
+    opacity: 0;
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+}
+
+@layer utilities {
+  /* The soft top-to-bottom wash behind the form column. */
+  .auth-wash {
+    background: linear-gradient(180deg, var(--canvas-deep) 0%, var(--canvas) 55%, #f9f5ed 100%);
+  }
+
+  /* Thin, quiet scrollbars for the dark dashboard. */
+  .scroll-slim {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
+
+  /* Horizontal rails: scroll-snap, no visible bar. */
+  .rail {
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+  .rail > * {
+    scroll-snap-align: start;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Faint grid behind the create hero. */
+  .bg-grid-dark {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, #000 40%, transparent 100%);
+  }
+
+  .animate-caret {
+    animation: caret-blink 1s steps(1) infinite;
+  }
+  .animate-halo {
+    animation: halo-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .animate-sweep::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 33%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, var(--app-accent), transparent);
+    animation: progress-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .thinking-dot {
+    animation: dot-bounce 1.25s ease-in-out infinite;
+  }
+  .thinking-dot:nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .thinking-dot:nth-child(3) {
+    animation-delay: 320ms;
+  }
+  .text-shimmer {
+    background-image: linear-gradient(
+      100deg,
+      var(--app-muted) 0%,
+      var(--app-muted) 38%,
+      var(--app-fg) 50%,
+      var(--app-muted) 62%,
+      var(--app-muted) 100%
+    );
+    background-size: 200% auto;
+    background-clip: text;
+    color: transparent;
+    animation: text-shimmer 2.4s linear infinite;
+  }
+  .stagger > * {
+    animation: rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 50ms; }
+  .stagger > *:nth-child(3) { animation-delay: 100ms; }
+  .stagger > *:nth-child(4) { animation-delay: 150ms; }
+  .stagger > *:nth-child(5) { animation-delay: 200ms; }
+  .stagger > *:nth-child(n + 6) { animation-delay: 250ms; }
+}
+
+@keyframes caret-blink {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  71%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes halo-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes dot-bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes text-shimmer {
+  from {
+    background-position: 200% center;
+  }
+  to {
+    background-position: -200% center;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Generated visuals (see components/visual.tsx)                              */
+/* -------------------------------------------------------------------------- */
+
+.art-dots {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.55) 0.9px, transparent 1.4px);
+  background-size: 5px 5px;
+}
+.art-lines {
+  background-image: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.22) 0 1px, transparent 1px 4px);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Timeline thumbnails                                                        */
+/*                                                                             */
+/*  Each clip gets a small CSS "still" in its own grade, with a halftone or    */
+/*  scanline screen on top so it reads as the same footage as the big canvas. */
+/* -------------------------------------------------------------------------- */
+
+.thumb {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.thumb-signal {
+  background:
+    radial-gradient(60% 55% at 35% 40%, #ffb199 0%, transparent 60%),
+    radial-gradient(55% 60% at 70% 70%, #7a5cff 0%, transparent 65%),
+    conic-gradient(from 210deg at 45% 55%, #ff3d2e, #ff7a45, #b04dff, #ff3d2e);
+}
+.thumb-signal::after {
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 3px);
+}
+
+.thumb-shore {
+  background:
+    radial-gradient(18% 34% at 48% 62%, #2f3438 0%, #2f3438 55%, transparent 60%),
+    linear-gradient(180deg, #c7d4dc 0%, #aebfca 38%, #6f8a9b 40%, #7f97a5 58%, #d9c9aa 60%, #c9b58f 100%);
+}
+.thumb-shore::after {
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.14) 0 1px, transparent 1px 3px);
+}
+
+.thumb-meadow {
+  background:
+    radial-gradient(70% 45% at 50% 70%, #8ea06a 0%, transparent 70%),
+    linear-gradient(180deg, #dfe4c4 0%, #c6cfa3 45%, #9aac7c 100%);
+  filter: saturate(0.9);
+}
+.thumb-meadow::after {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.22) 0.8px, transparent 1.2px) 0 0 / 4px 4px;
+}
+
+.thumb-obsidian {
+  background:
+    linear-gradient(160deg, transparent 30%, #3e5bd6 31%, #1b2b7a 46%, transparent 47%),
+    radial-gradient(60% 40% at 30% 40%, #25315f 0%, transparent 70%),
+    #07070a;
+}
+.thumb-obsidian::after {
+  background: repeating-linear-gradient(135deg, rgb(160 180 255 / 0.18) 0 1px, transparent 1px 4px);
+  mask-image: linear-gradient(160deg, transparent 28%, #000 32%, #000 46%, transparent 50%);
+}
+
+.thumb-cobalt {
+  background:
+    radial-gradient(40% 30% at 45% 55%, #6d86ff 0%, transparent 70%),
+    linear-gradient(180deg, #2439ff 0%, #1a28e0 100%);
+}
+.thumb-cobalt::after {
+  background: radial-gradient(circle, rgb(210 220 255 / 0.4) 0.9px, transparent 1.3px) 0 0 / 3.5px 3.5px;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Motion                                                                     */
+/* -------------------------------------------------------------------------- */
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.8);
+  }
+  62% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heart-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  30% {
+    transform: scale(0.94);
+  }
+  45% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1) translateY(-10px);
+  }
+}
+
+@layer utilities {
+  .animate-like-pop {
+    animation: like-pop 380ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  }
+  .animate-heart-burst {
+    animation: heart-burst 900ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  }
+  .animate-rise-in {
+    animation: rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-fade-in {
+    animation: fade-in 700ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise-in,
+  .animate-fade-in,
+  .animate-halo,
+  .animate-sweep::after,
+  .thinking-dot,
+  .text-shimmer,
+  .stagger > *,
+  .animate-like-pop {
+    animation: none;
+  }
+  .animate-heart-burst {
+    animation-duration: 1ms;
+  }
+  .text-shimmer {
+    color: var(--app-muted);
+    background-image: none;
+  }
 }
