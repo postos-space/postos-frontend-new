@@ -6,10 +6,11 @@ import { FolderPlusIcon, MessageSquareTextIcon, SearchIcon } from "lucide-react"
 
 import { useConversations } from "@/api/hooks/use-conversations"
 import type { ConversationListItem } from "@/api/types"
-import { historyBucket, relativeTime } from "@/lib/format"
+import { historyBucket } from "@/lib/format"
 import { ButtonLink } from "@/components/ui/button"
 import { Input } from "@/components/ui/field"
 import { ErrorState, Skeleton } from "@/components/ui/loader"
+import { TimeAgo } from "@/components/ui/time-ago"
 import SpotlightCard from "@/components/reactbits/SpotlightCard"
 import { CampaignMenu } from "@/components/campaign/campaign-menu"
 import { PageContainer } from "@/components/home/section"
@@ -110,7 +111,7 @@ function CampaignCard({ conversation }: { conversation: ConversationListItem }) 
         >
           {title}
         </Link>
-        <p className="mt-1 text-[12.5px] text-muted">Updated {relativeTime(conversation.updatedAt)}</p>
+        <p className="mt-1 text-[12.5px] text-muted">Updated <TimeAgo iso={conversation.updatedAt} /></p>
         {conversation.lastMessagePreview ? (
           <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-fg-soft">{conversation.lastMessagePreview}</p>
         ) : null}

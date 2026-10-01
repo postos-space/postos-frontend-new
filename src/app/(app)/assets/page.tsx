@@ -10,10 +10,11 @@ import { useDeleteMedia, useMediaItem, useMediaLibrary, useMediaPreviewUrl, useU
 import { ACCEPTED_MEDIA } from "@/api/services"
 import type { Media } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { pluralize, relativeTime } from "@/lib/format"
+import { pluralize } from "@/lib/format"
 import { Button, ButtonLink } from "@/components/ui/button"
 import { Modal } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/field"
+import { TimeAgo } from "@/components/ui/time-ago"
 import { ErrorState, Skeleton, Spinner } from "@/components/ui/loader"
 import { PageContainer } from "@/components/home/section"
 import GlareHover from "@/components/reactbits/GlareHover"
@@ -192,7 +193,7 @@ function MediaTile({ media, onOpen }: { media: Media; onOpen: () => void }) {
       <span className="mt-2.5 block truncate px-1 text-[14px] text-fg">{media.originalFilename ?? "Untitled image"}</span>
       <span className="block px-1 text-[12.5px] text-muted">
         {media.width && media.height ? `${media.width}×${media.height} · ` : ""}
-        {relativeTime(media.createdAt)}
+        <TimeAgo iso={media.createdAt} />
       </span>
     </button>
   )
@@ -245,7 +246,7 @@ function MediaDetail({ mediaId, onClose }: { mediaId: string | null; onClose: ()
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[18px] leading-snug text-fg">{media.data.originalFilename ?? "Untitled image"}</p>
-                <p className="mt-1 text-[12.5px] text-muted">Uploaded {relativeTime(media.data.createdAt)}</p>
+                <p className="mt-1 text-[12.5px] text-muted">Uploaded <TimeAgo iso={media.data.createdAt} /></p>
               </div>
               <button
                 type="button"

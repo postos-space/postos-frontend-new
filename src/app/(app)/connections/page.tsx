@@ -18,13 +18,13 @@ import type { ConnectablePlatform } from "@/api/services"
 import { useScopeContext } from "@/api/scope-context"
 import type { SocialAccount } from "@/api/types"
 import { cn } from "@/lib/cn"
-import { relativeTime } from "@/lib/format"
 import { PLATFORM_LIST, PLATFORMS, platformId, type PlatformMeta } from "@/lib/platforms"
 import { useStore } from "@/lib/store"
 import type { PlatformId } from "@/lib/types"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/dialog"
 import { ErrorState, Skeleton, Spinner } from "@/components/ui/loader"
+import { TimeAgo } from "@/components/ui/time-ago"
 import { PlatformTile } from "@/components/platform-glyph"
 import { PageContainer } from "@/components/home/section"
 import SpotlightCard from "@/components/reactbits/SpotlightCard"
@@ -324,13 +324,18 @@ function ChannelCard({
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] text-fg">{account.accountName}</span>
                 <span className="block truncate text-[11.5px] text-muted">
-                  {account.status === "NEEDS_RECONNECT"
-                    ? (account.lastError ?? "Needs reconnecting")
-                    : account.tokenExpiresAt
-                      ? `${account.accountType === "ORGANIZATION" ? "Page" : "Profile"} · token renews ${relativeTime(account.tokenExpiresAt)}`
-                      : account.accountType === "ORGANIZATION"
-                        ? "Page"
-                        : "Profile"}
+                  {account.status === "NEEDS_RECONNECT" ? (
+                    (account.lastError ?? "Needs reconnecting")
+                  ) : account.tokenExpiresAt ? (
+                    <>
+                      {account.accountType === "ORGANIZATION" ? "Page" : "Profile"} · token renews{" "}
+                      <TimeAgo iso={account.tokenExpiresAt} />
+                    </>
+                  ) : account.accountType === "ORGANIZATION" ? (
+                    "Page"
+                  ) : (
+                    "Profile"
+                  )}
                 </span>
               </span>
               <button

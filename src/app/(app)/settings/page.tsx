@@ -10,12 +10,13 @@ import { useLogout } from "@/api/hooks/use-auth"
 import { useSetClientArchived } from "@/api/hooks/use-clients"
 import { useRenameWorkspace, useWorkspace, useWorkspaceMembers } from "@/api/hooks/use-workspace"
 import { useScopeContext } from "@/api/scope-context"
-import { initials, relativeTime } from "@/lib/format"
+import { initials } from "@/lib/format"
 import { useStore } from "@/lib/store"
 import { Button } from "@/components/ui/button"
 import { Modal } from "@/components/ui/dialog"
 import { Field, Input } from "@/components/ui/field"
 import { ErrorState, Skeleton, Spinner } from "@/components/ui/loader"
+import { TimeAgo } from "@/components/ui/time-ago"
 import { CreateBrandForm } from "@/components/brand/create-brand"
 import { PageContainer } from "@/components/home/section"
 
@@ -121,7 +122,7 @@ function WorkspaceSection() {
                   <span className="block truncate text-[12px] text-muted">{member.email}</span>
                 </span>
                 <span className="rounded-full bg-edge px-2 py-0.5 text-[11px] text-fg-soft lowercase">{member.role}</span>
-                <span className="hidden text-[12px] text-faint sm:inline">joined {relativeTime(member.joinedAt)}</span>
+                <span className="hidden text-[12px] text-faint sm:inline">joined <TimeAgo iso={member.joinedAt} /></span>
               </li>
             ))}
           </ul>
