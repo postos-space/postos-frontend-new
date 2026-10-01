@@ -65,6 +65,15 @@ function toApiError(error: unknown): ApiError {
   return new ApiError(0, "UNKNOWN", error instanceof Error ? error.message : "Something went wrong")
 }
 
+/**
+ * Whether trying again could help. Client errors (not found, validation,
+ * permissions…) won't fix themselves; timeouts and rate limits might.
+ */
+export function canRetry(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true
+  return !(error.status >= 400 && error.status < 500) || error.status === 408 || error.status === 429
+}
+
 /** A readable message for toasts and inline errors. */
 export function errorMessage(error: unknown, fallback = "Something went wrong"): string {
   if (error instanceof ApiError) return error.details?.[0]?.message ?? error.message

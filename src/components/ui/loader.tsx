@@ -2,7 +2,7 @@ import * as React from "react"
 import { RotateCwIcon, TriangleAlertIcon } from "lucide-react"
 
 import { cn } from "@/lib/cn"
-import { errorMessage } from "@/api/client"
+import { canRetry, errorMessage } from "@/api/client"
 import { Button } from "./button"
 
 export function Spinner({ className }: { className?: string }) {
@@ -30,7 +30,7 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn("animate-pulse rounded-2xl bg-raised", className)} />
 }
 
-/** A failed query, with a retry. */
+/** A failed query, with a retry when one could help. */
 export function ErrorState({
   error,
   title = "Couldn’t load this",
@@ -49,7 +49,7 @@ export function ErrorState({
         <p className="text-[15px] text-fg">{title}</p>
         <p className="mt-1 max-w-sm text-[13px] text-muted">{errorMessage(error)}</p>
       </div>
-      {onRetry ? (
+      {onRetry && canRetry(error) ? (
         <Button size="sm" variant="secondary" onClick={onRetry}>
           <RotateCwIcon className="size-3.5" />
           Try again
