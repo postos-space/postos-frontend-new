@@ -280,6 +280,8 @@ function Hero({
 }) {
   const accounts = useSocialAccounts()
   const connected = accounts.data?.filter((account) => account.status === "ACTIVE").length ?? 0
+  // The agent only drafts for connected accounts, so a brief can't go anywhere yet.
+  const noChannels = !accounts.isPending && connected === 0
   const heading = brandName ? `What is ${brandName} posting today?` : "What are we posting today?"
 
   return (
@@ -302,7 +304,7 @@ function Hero({
           Describe the moment — the agent drafts a native post per channel and waits for your approval.
         </p>
 
-        {!accounts.isPending && connected === 0 ? (
+        {noChannels ? (
           <div className="animate-rise-in mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-warn/30 bg-warn/[0.07] px-4 py-3">
             <PlugZapIcon className="size-4 shrink-0 text-warn" />
             <p className="min-w-0 flex-1 text-[13.5px] text-fg-soft">
@@ -320,9 +322,10 @@ function Hero({
           onValueChange={setInput}
           onSubmit={(extra) => send(input, extra)}
           busy={false}
+          sendDisabled={noChannels}
           autoFocus
           initialMediaIds={initialMediaIds}
-          className={!accounts.isPending && connected === 0 ? "mt-4" : "mt-9"}
+          className={noChannels ? "mt-4" : "mt-9"}
         />
 
         <div className="stagger mt-5 flex flex-wrap justify-center gap-2">
@@ -330,8 +333,9 @@ function Hero({
             <button
               key={suggestion.label}
               type="button"
+              disabled={noChannels}
               onClick={() => send(suggestion.prompt)}
-              className="group flex h-9 items-center gap-2 rounded-full border border-edge px-4 text-[13.5px] text-fg-soft transition-colors hover:border-edge-strong hover:bg-hover hover:text-fg"
+              className="group flex h-9 items-center gap-2 rounded-full border border-edge px-4 text-[13.5px] text-fg-soft transition-colors hover:border-edge-strong hover:bg-hover hover:text-fg disabled:pointer-events-none disabled:text-faint"
             >
               {suggestion.label}
               <ArrowRightIcon className="size-3.5 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg" />

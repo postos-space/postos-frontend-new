@@ -75,6 +75,7 @@ export function Composer({
   placeholder = "Ask for a post, a schedule, or a rewrite…",
   className,
   focusKey,
+  sendDisabled = false,
 }: {
   value: string
   onValueChange: (value: string) => void
@@ -87,6 +88,8 @@ export function Composer({
   className?: string
   /** Change to focus the field, e.g. after pre-filling a quick reply. */
   focusKey?: number
+  /** Keep typing allowed but block sending (e.g. no channel to draft for yet). */
+  sendDisabled?: boolean
 }) {
   const fileInput = React.useRef<HTMLInputElement>(null)
   const accounts = useSocialAccounts()
@@ -190,7 +193,7 @@ export function Composer({
         models={[]}
         efforts={[]}
         busy={busy}
-        canSend={!uploading && value.trim().length > 0}
+        canSend={!sendDisabled && !uploading && value.trim().length > 0}
         attachments={attachments}
         onRemoveAttachment={remove}
         onAttach={() => fileInput.current?.click()}
