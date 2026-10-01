@@ -235,7 +235,10 @@ function MediaDetail({ mediaId, onClose }: { mediaId: string | null; onClose: ()
           <Spinner />
         </div>
       ) : media.isError ? (
-        <ErrorState error={media.error} title="Couldn’t load this image" />
+        <div className="relative">
+          <CloseButton onClose={onClose} className="absolute top-4 right-4" />
+          <ErrorState error={media.error} title="Couldn’t load this image" />
+        </div>
       ) : (
         <div className="grid max-h-[calc(100dvh-2rem)] overflow-y-auto md:grid-cols-[1.2fr_1fr]">
           <div className="flex items-center justify-center bg-black p-6">
@@ -248,14 +251,7 @@ function MediaDetail({ mediaId, onClose }: { mediaId: string | null; onClose: ()
                 <p className="truncate text-[18px] leading-snug text-fg">{media.data.originalFilename ?? "Untitled image"}</p>
                 <p className="mt-1 text-[12.5px] text-muted">Uploaded <TimeAgo iso={media.data.createdAt} /></p>
               </div>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={onClose}
-                className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-fg"
-              >
-                <XIcon className="size-4" />
-              </button>
+              <CloseButton onClose={onClose} />
             </div>
 
             <dl className="grid grid-cols-2 gap-3 text-[12.5px]">
@@ -319,6 +315,19 @@ function MediaDetail({ mediaId, onClose }: { mediaId: string | null; onClose: ()
         </div>
       )}
     </Modal>
+  )
+}
+
+function CloseButton({ onClose, className }: { onClose: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label="Close"
+      onClick={onClose}
+      className={cn("flex size-8 items-center justify-center rounded-lg text-muted hover:bg-hover hover:text-fg", className)}
+    >
+      <XIcon className="size-4" />
+    </button>
   )
 }
 
