@@ -196,6 +196,19 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         </button>
       </form>
 
+      {mode === "signup" ? (
+        <p className="mt-4 text-center text-[12.5px] leading-relaxed text-ink-muted">
+          By creating an account you agree to our{" "}
+          <Link
+            href="/privacy"
+            className="underline decoration-ink/50 underline-offset-[3px] transition-colors hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      ) : null}
+
       <p
         role="status"
         className={cn(
